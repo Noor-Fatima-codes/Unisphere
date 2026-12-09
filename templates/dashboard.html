@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard | UniSphere{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-3 col-sm-6">
+    <div class="card stat-card"><div class="card-body">
+      <small class="text-muted">CGPA</small>
+      <h3 class="mb-0">{{ student.cgpa|default:"0.00" }}</h3>
+    </div></div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="card stat-card"><div class="card-body">
+      <small class="text-muted">Attendance</small>
+      <h3 class="mb-0">{{ attendance_percent }}%</h3>
+    </div></div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="card stat-card"><div class="card-body">
+      <small class="text-muted">Enrolled Courses</small>
+      <h3 class="mb-0">{{ enrolled_count }}</h3>
+    </div></div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="card stat-card"><div class="card-body">
+      <small class="text-muted">Fee Status</small>
+      <h3 class="mb-0 {% if fee_status == 'Due' %}text-danger{% elif fee_status == 'Paid' %}text-success{% endif %}">{{ fee_status }}</h3>
+    </div></div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card stat-card"><div class="card-body">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="mb-0">Announcements</h6>
+        <a href="{% url 'announcements' %}" class="small">View all</a>
+      </div>
+      {% for a in announcements %}
+        <div class="mb-3 {% if not forloop.last %}pb-3 border-bottom{% endif %}">
+          <strong>{{ a.title }}</strong>
+          {% if a.important %}<span class="badge bg-danger ms-1">Important</span>{% endif %}
+          <br><small class="text-muted">{{ a.posted_on|date:"d M Y" }}</small>
+          <p class="mb-0 mt-1">{{ a.message|truncatechars:140 }}</p>
+        </div>
+      {% empty %}
+        <p class="text-muted mb-0">No announcements at the moment.</p>
+      {% endfor %}
+    </div></div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card stat-card"><div class="card-body">
+      <h6 class="mb-3">Upcoming Deadlines</h6>
+      {% for d in deadlines %}
+        <div class="mb-2">
+          <strong>{{ d.course.code }}</strong> - {{ d.title }}<br>
+          <small class="text-muted">Due {{ d.due_date|date:"d M Y" }}</small>
+        </div>
+      {% empty %}
+        <p class="text-muted mb-0">No upcoming deadlines.</p>
+      {% endfor %}
+    </div></div>
+  </div>
+</div>
+{% endblock %}

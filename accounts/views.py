@@ -1,0 +1,347 @@
+import uuid
+
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.utils import timezone
+from .models import (
+    Student, Course, Enrollment, Attendance, Fee, Result,
+    Assignment, Submission, ClassSession, Announcement, Exam,
+    Scholarship, ScholarshipApplication,
+)
+
+@login_required
+def dashboard(request):
+    student = Student.objects.filter(user=request.user).first()
+    attendance_percent = 0
+    enrolled_count = 0
+    fee_status = 'N/A'
+    deadlines = []
+
+    if student:
+        enrollments = Enrollment.objects.filter(student=student)
+        enrolled_count = enrollments.count()
+        records = Attendance.objects.filter(enrollment__in=enrollments)
+        total = records.count()
+        present = records.filter(present=True).count()
+        if total:
+            attendance_percent = round(present * 100 / total)
+
+        fees = Fee.objects.filter(student=student)
+        if fees.exists():
+            fee_status = 'Due' if fees.filter(paid=False).exists() else 'Paid'
+
+        course_ids = list(enrollments.values_list('course_id', flat=True))
+        submitted_ids = Submission.objects.filter(student=student).values_list('assignment_id', flat=True)
+        deadlines = (
+            Assignment.objects.filter(course_id__in=course_ids, due_date__gte=timezone.localdate())
+            .exclude(id__in=submitted_ids)
+            .select_related('course')
+            .order_by('due_date')[:5]
+        )
+
+    context = {
+        'student': student,
+        'attendance_percent': attendance_percent,
+        'enrolled_count': enrolled_count,
+        'fee_status': fee_status,
+        'announcements': Announcement.objects.all()[:3],
+        'deadlines': deadlines,
+    }
+    return render(request, 'dashboard.html', context)
+
+
+@login_required
+def attendance(request):
+    student = Student.objects.filter(user=request.user).first()
+    rows = []
+
+    if student:
+        enrollments = Enrollment.objects.filter(student=student).select_related('course')
+        for enrollment in enrollments:
+            records = Attendance.objects.filter(enrollment=enrollment)
+            total = records.count()
+            present = records.filter(present=True).count()
+            percent = round(present * 100 / total) if total else 0
+            rows.append({
+                'course': enrollment.course,
+                'total': total,
+                'present': present,
+                'absent': total - present,
+                'percent': percent,
+            })
+
+    return render(request, 'attendance.html', {'student': student, 'rows': rows})
+
+
+@login_required
+def enrollment(request):
+    student = Student.objects.filter(user=request.user).first()
+    if not student:
+        return render(request, 'enrollment.html', {'student': None})
+
+    if request.method == 'POST':
+        course = get_object_or_404(Course, id=request.POST.get('course_id'))
+        action = request.POST.get('action')
+
+        if action == 'enroll':
+            _, created = Enrollment.objects.get_or_create(
+                student=student,
+                course=course,
+                defaults={'semester': student.semester},
+            )
+            if created:
+                messages.success(request, f"You have enrolled in {course.code}.")
+            else:
+                messages.info(request, f"You are already enrolled in {course.code}.")
+        elif action == 'drop':
+            Enrollment.objects.filter(student=student, course=course).delete()
+            messages.warning(request, f"You have dropped {course.code}.")
+
+        return redirect('enrollment')
+
+    enrolled_ids = set(
+        Enrollment.objects.filter(student=student).values_list('course_id', flat=True)
+    )
+    rows = []
+    total_credits = 0
+    for course in Course.objects.all().order_by('code'):
+        is_enrolled = course.id in enrolled_ids
+        if is_enrolled:
+            total_credits += course.credit_hours
+        rows.append({'course': course, 'enrolled': is_enrolled})
+
+    context = {
+        'student': student,
+        'rows': rows,
+        'enrolled_count': len(enrolled_ids),
+        'total_credits': total_credits,
+    }
+    return render(request, 'enrollment.html', context)
+
+
+@login_required
+def finance(request):
+    student = Student.objects.filter(user=request.user).first()
+    if not student:
+        return render(request, 'finance.html', {'student': None})
+
+    if request.method == 'POST':
+        fee = get_object_or_404(Fee, id=request.POST.get('fee_id'), student=student)
+        method = request.POST.get('method')
+
+        if fee.paid:
+            messages.info(request, "This fee is already paid.")
+        elif method not in dict(Fee.METHOD_CHOICES):
+            messages.error(request, "Please select a valid payment method.")
+        else:
+            fee.paid = True
+            fee.paid_on = timezone.localdate()
+            fee.method = method
+            fee.transaction_id = 'TXN-' + uuid.uuid4().hex[:10].upper()
+            fee.save()
+            messages.success(request, f"Payment successful. Transaction ID: {fee.transaction_id}")
+
+        return redirect('finance')
+
+    fees = Fee.objects.filter(student=student).order_by('paid', 'due_date')
+    total_due = sum(f.amount for f in fees if not f.paid)
+    total_paid = sum(f.amount for f in fees if f.paid)
+
+    context = {
+        'student': student,
+        'fees': fees,
+        'total_due': total_due,
+        'total_paid': total_paid,
+        'methods': Fee.METHOD_CHOICES,
+        'today': timezone.localdate(),
+    }
+    return render(request, 'finance.html', context)
+
+@login_required
+def results(request):
+    student = Student.objects.filter(user=request.user).first()
+    if not student:
+        return render(request, 'results.html', {'student': None})
+
+    result_list = (
+        Result.objects.filter(enrollment__student=student)
+        .select_related('enrollment__course')
+        .order_by('enrollment__course__code')
+    )
+
+    total_credits = 0
+    quality_points = 0
+    for r in result_list:
+        credits = r.enrollment.course.credit_hours
+        total_credits += credits
+        quality_points += r.grade_points * credits
+
+    gpa = round(quality_points / total_credits, 2) if total_credits else 0
+
+    context = {
+        'student': student,
+        'results': result_list,
+        'total_credits': total_credits,
+        'gpa': gpa,
+    }
+    return render(request, 'results.html', context)
+
+
+@login_required
+def assignments(request):
+    student = Student.objects.filter(user=request.user).first()
+    if not student:
+        return render(request, 'assignments.html', {'student': None})
+
+    today = timezone.localdate()
+    enrolled_ids = Enrollment.objects.filter(student=student).values_list('course_id', flat=True)
+
+    if request.method == 'POST':
+        assignment = get_object_or_404(
+            Assignment,
+            id=request.POST.get('assignment_id'),
+            course_id__in=enrolled_ids,
+        )
+        upload = request.FILES.get('file')
+
+        if assignment.due_date < today:
+            messages.error(request, "The deadline for this assignment has passed.")
+        elif not upload:
+            messages.error(request, "Please choose a file to upload.")
+        else:
+            Submission.objects.update_or_create(
+                assignment=assignment,
+                student=student,
+                defaults={'file': upload},
+            )
+            messages.success(request, f"Your work for '{assignment.title}' was submitted.")
+        return redirect('assignments')
+
+    submissions = {s.assignment_id: s for s in Submission.objects.filter(student=student)}
+    rows = []
+    pending_count = 0
+
+    for a in (
+        Assignment.objects.filter(course_id__in=enrolled_ids)
+        .select_related('course')
+        .order_by('due_date')
+    ):
+        sub = submissions.get(a.id)
+        if sub:
+            status = 'submitted'
+        elif a.due_date < today:
+            status = 'overdue'
+        else:
+            status = 'pending'
+            pending_count += 1
+        rows.append({'assignment': a, 'submission': sub, 'status': status})
+
+    context = {
+        'student': student,
+        'rows': rows,
+        'pending_count': pending_count,
+        'submitted_count': len(submissions),
+    }
+    return render(request, 'assignments.html', context)
+
+@login_required
+def profile(request):
+    student = Student.objects.filter(user=request.user).first()
+
+    if request.method == 'POST':
+        user = request.user
+        user.first_name = request.POST.get('first_name', '').strip()
+        user.last_name = request.POST.get('last_name', '').strip()
+        user.email = request.POST.get('email', '').strip()
+        user.save()
+        messages.success(request, "Your profile has been updated.")
+        return redirect('profile')
+
+    if request.GET.get('password') == 'changed':
+        messages.success(request, "Your password was changed successfully.")
+
+    return render(request, 'profile.html', {'student': student})
+
+
+@login_required
+def schedule(request):
+    student = Student.objects.filter(user=request.user).first()
+    if not student:
+        return render(request, 'schedule.html', {'student': None})
+
+    enrolled_ids = Enrollment.objects.filter(student=student).values_list('course_id', flat=True)
+    sessions = list(
+        ClassSession.objects.filter(course_id__in=enrolled_ids).select_related('course')
+    )
+    today_index = timezone.localdate().weekday()
+
+    days = []
+    for value, label in ClassSession.DAY_CHOICES:
+        days.append({
+            'label': label,
+            'is_today': value == today_index,
+            'sessions': [s for s in sessions if s.day == value],
+        })
+
+    context = {
+        'student': student,
+        'days': days,
+        'total_classes': len(sessions),
+    }
+    return render(request, 'schedule.html', context)
+
+@login_required
+def announcements(request):
+    return render(request, 'announcements.html', {
+        'announcements': Announcement.objects.all(),
+    })
+
+@login_required
+def exams(request):
+    student = Student.objects.filter(user=request.user).first()
+    rows = []
+    if student:
+        course_ids = Enrollment.objects.filter(student=student).values_list('course_id', flat=True)
+        today = timezone.localdate()
+        for e in Exam.objects.filter(course_id__in=course_ids).select_related('course'):
+            rows.append({'exam': e, 'days_left': (e.date - today).days})
+    return render(request, 'exams.html', {'student': student, 'rows': rows})
+
+@login_required
+def scholarships(request):
+    student = Student.objects.filter(user=request.user).first()
+    if not student:
+        return render(request, 'scholarships.html', {'student': None})
+
+    today = timezone.localdate()
+
+    if request.method == 'POST':
+        scholarship = get_object_or_404(Scholarship, id=request.POST.get('scholarship_id'))
+        if scholarship.deadline < today:
+            messages.error(request, "The deadline for this scholarship has passed.")
+        elif student.cgpa < scholarship.min_cgpa:
+            messages.error(request, "Your CGPA does not meet the requirement for this scholarship.")
+        else:
+            _, created = ScholarshipApplication.objects.get_or_create(
+                scholarship=scholarship, student=student
+            )
+            if created:
+                messages.success(request, f"You have applied for {scholarship.name}.")
+            else:
+                messages.info(request, "You have already applied for this scholarship.")
+        return redirect('scholarships')
+
+    applications = {
+        a.scholarship_id: a for a in ScholarshipApplication.objects.filter(student=student)
+    }
+    rows = []
+    for s in Scholarship.objects.all():
+        rows.append({
+            'scholarship': s,
+            'application': applications.get(s.id),
+            'eligible': student.cgpa >= s.min_cgpa,
+            'expired': s.deadline < today,
+        })
+
+    return render(request, 'scholarships.html', {'student': student, 'rows': rows})

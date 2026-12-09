@@ -1,0 +1,217 @@
+from django.db import models
+from django.contrib.auth.models import User
+
+
+class Student(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    reg_no = models.CharField(max_length=30, unique=True)
+    program = models.CharField(max_length=100, default='BS Artificial Intelligence')
+    semester = models.PositiveSmallIntegerField(default=1)
+    cgpa = models.DecimalField(max_digits=3, decimal_places=2, default=0)
+
+    def __str__(self):
+        return f"{self.user.get_full_name() or self.user.username} ({self.reg_no})"
+
+
+class Course(models.Model):
+    code = models.CharField(max_length=15, unique=True)
+    name = models.CharField(max_length=150)
+    credit_hours = models.PositiveSmallIntegerField(default=3)
+
+    def __str__(self):
+        return f"{self.code} - {self.name}"
+
+
+class Enrollment(models.Model):
+    student = models.ForeignKey(Student, on_delete=models.CASCADE)
+    course = models.ForeignKey(Course, on_delete=models.CASCADE)
+    semester = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        unique_together = ('student', 'course')
+
+    def __str__(self):
+        return f"{self.student.reg_no} -> {self.course.code}"
+
+
+class Attendance(models.Model):
+    enrollment = models.ForeignKey(Enrollment, on_delete=models.CASCADE)
+    date = models.DateField()
+    present = models.BooleanField(default=True)
+
+    def __str__(self):
+        return f"{self.enrollment} | {self.date} | {'P' if self.present else 'A'}"
+
+
+class Fee(models.Model):
+    METHOD_CHOICES = [
+        ('bank', 'Bank Transfer'),
+        ('card', 'Debit / Credit Card'),
+        ('jazzcash', 'JazzCash'),
+        ('easypaisa', 'Easypaisa'),
+    ]
+
+    student = models.ForeignKey(Student, on_delete=models.CASCADE)
+    title = models.CharField(max_length=150)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    due_date = models.DateField()
+    paid = models.BooleanField(default=False)
+    paid_on = models.DateField(null=True, blank=True)
+    method = models.CharField(max_length=20, choices=METHOD_CHOICES, blank=True)
+    transaction_id = models.CharField(max_length=30, blank=True)
+
+    def __str__(self):
+        return f"{self.student.reg_no} | {self.title} | {'Paid' if self.paid else 'Unpaid'}"
+
+
+def grade_from_marks(total):
+    if total >= 85:
+        return 'A', 4.00
+    if total >= 80:
+        return 'A-', 3.67
+    if total >= 75:
+        return 'B+', 3.33
+    if total >= 70:
+        return 'B', 3.00
+    if total >= 65:
+        return 'B-', 2.67
+    if total >= 61:
+        return 'C+', 2.33
+    if total >= 58:
+        return 'C', 2.00
+    if total >= 50:
+        return 'D', 1.00
+    return 'F', 0.00
+
+
+class Result(models.Model):
+    enrollment = models.OneToOneField(Enrollment, on_delete=models.CASCADE)
+    sessional = models.DecimalField(max_digits=5, decimal_places=2, default=0)  # out of 50
+    final = models.DecimalField(max_digits=5, decimal_places=2, default=0)      # out of 50
+
+    @property
+    def total(self):
+        return float(self.sessional + self.final)
+
+    @property
+    def grade(self):
+        return grade_from_marks(self.total)[0]
+
+    @property
+    def grade_points(self):
+        return grade_from_marks(self.total)[1]
+
+    def __str__(self):
+        return f"{self.enrollment} | {self.total}"
+
+class Assignment(models.Model):
+    course = models.ForeignKey(Course, on_delete=models.CASCADE)
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    due_date = models.DateField()
+    total_marks = models.PositiveSmallIntegerField(default=10)
+
+    def __str__(self):
+        return f"{self.course.code} | {self.title}"
+
+
+class Submission(models.Model):
+    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE)
+    student = models.ForeignKey(Student, on_delete=models.CASCADE)
+    file = models.FileField(upload_to='submissions/')
+    submitted_on = models.DateTimeField(auto_now=True)
+    marks_obtained = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+
+    class Meta:
+        unique_together = ('assignment', 'student')
+
+    def __str__(self):
+        return f"{self.student.reg_no} -> {self.assignment.title}"
+
+
+
+class ClassSession(models.Model):
+    DAY_CHOICES = [
+        (0, 'Monday'),
+        (1, 'Tuesday'),
+        (2, 'Wednesday'),
+        (3, 'Thursday'),
+        (4, 'Friday'),
+        (5, 'Saturday'),
+    ]
+
+    course = models.ForeignKey(Course, on_delete=models.CASCADE)
+    day = models.PositiveSmallIntegerField(choices=DAY_CHOICES)
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+    room = models.CharField(max_length=50)
+    teacher = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        ordering = ['day', 'start_time']
+
+    def __str__(self):
+        return f"{self.course.code} | {self.get_day_display()} {self.start_time:%H:%M}"
+
+
+class Announcement(models.Model):
+    title = models.CharField(max_length=200)
+    message = models.TextField()
+    posted_on = models.DateTimeField(auto_now_add=True)
+    important = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ['-posted_on']
+
+    def __str__(self):
+        return self.title
+
+
+class Exam(models.Model):
+    TYPE_CHOICES = [('mid', 'Mid-term'), ('final', 'Final'), ('quiz', 'Quiz')]
+
+    course = models.ForeignKey(Course, on_delete=models.CASCADE)
+    exam_type = models.CharField(max_length=10, choices=TYPE_CHOICES, default='mid')
+    date = models.DateField()
+    start_time = models.TimeField()
+    room = models.CharField(max_length=50)
+    total_marks = models.PositiveSmallIntegerField(default=50)
+
+    class Meta:
+        ordering = ['date', 'start_time']
+
+    def __str__(self):
+        return f"{self.course.code} | {self.get_exam_type_display()} | {self.date}"
+
+
+class Scholarship(models.Model):
+    name = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    min_cgpa = models.DecimalField(max_digits=3, decimal_places=2, default=3.00)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    deadline = models.DateField()
+
+    class Meta:
+        ordering = ['deadline']
+
+    def __str__(self):
+        return self.name
+
+
+class ScholarshipApplication(models.Model):
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    ]
+
+    scholarship = models.ForeignKey(Scholarship, on_delete=models.CASCADE)
+    student = models.ForeignKey(Student, on_delete=models.CASCADE)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
+    applied_on = models.DateField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('scholarship', 'student')
+
+    def __str__(self):
+        return f"{self.student.reg_no} -> {self.scholarship.name} ({self.status})"

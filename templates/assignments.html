@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+
+{% block title %}Assignments | UniSphere{% endblock %}
+{% block heading %}Assignments{% endblock %}
+
+{% block content %}
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  {% endfor %}
+{% endif %}
+
+{% if student %}
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="card stat-card"><div class="card-body">
+      <small class="text-muted">Pending Assignments</small>
+      <h3 class="mb-0">{{ pending_count }}</h3>
+    </div></div>
+  </div>
+  <div class="col-md-6">
+    <div class="card stat-card"><div class="card-body">
+      <small class="text-muted">Submitted</small>
+      <h3 class="mb-0">{{ submitted_count }}</h3>
+    </div></div>
+  </div>
+</div>
+
+<div class="card stat-card">
+  <div class="card-body">
+    <h6 class="mb-3">Your Assignments</h6>
+
+    {% if rows %}
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Course</th>
+            <th>Assignment</th>
+            <th>Due Date</th>
+            <th class="text-center">Marks</th>
+            <th>Status</th>
+            <th>Submit</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+          <tr>
+            <td><strong>{{ row.assignment.course.code }}</strong></td>
+            <td>
+              {{ row.assignment.title }}
+              {% if row.assignment.description %}
+                <br><small class="text-muted">{{ row.assignment.description }}</small>
+              {% endif %}
+            </td>
+            <td>{{ row.assignment.due_date|date:"d M Y" }}</td>
+            <td class="text-center">
+              {% if row.submission and row.submission.marks_obtained is not None %}
+                {{ row.submission.marks_obtained|floatformat:1 }} / {{ row.assignment.total_marks }}
+              {% else %}
+                - / {{ row.assignment.total_marks }}
+              {% endif %}
+            </td>
+            <td>
+              {% if row.status == 'submitted' %}
+                <span class="badge bg-success">Submitted</span><br>
+                <small class="text-muted">{{ row.submission.submitted_on|date:"d M, h:i A" }}</small>
+              {% elif row.status == 'overdue' %}
+                <span class="badge bg-danger">Overdue</span>
+              {% else %}
+                <span class="badge bg-warning text-dark">Pending</span>
+              {% endif %}
+            </td>
+            <td style="min-width: 260px;">
+              {% if row.submission %}
+                <a href="{{ row.submission.file.url }}" target="_blank" class="d-block mb-1 small">View submitted file</a>
+              {% endif %}
+              {% if row.status != 'overdue' %}
+              <form method="post" enctype="multipart/form-data" class="d-flex gap-2">
+                {% csrf_token %}
+                <input type="hidden" name="assignment_id" value="{{ row.assignment.id }}">
+                <input type="file" name="file" class="form-control form-control-sm" required>
+                <button type="submit" class="btn btn-sm btn-primary">
+                  {% if row.submission %}Resubmit{% else %}Submit{% endif %}
+                </button>
+              </form>
+              {% else %}
+                <small class="text-muted">Submission closed</small>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="text-muted mb-0">No assignments have been posted yet.</p>
+    {% endif %}
+  </div>
+</div>
+
+{% else %}
+<div class="alert alert-warning">No student profile is linked to this account.</div>
+{% endif %}
+
+{% endblock %}

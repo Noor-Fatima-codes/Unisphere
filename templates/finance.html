@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+
+{% block title %}Finance | UniSphere{% endblock %}
+{% block heading %}Finance / Fee{% endblock %}
+
+{% block content %}
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  {% endfor %}
+{% endif %}
+
+{% if student %}
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="card stat-card"><div class="card-body">
+      <small class="text-muted">Total Due</small>
+      <h3 class="mb-0 {% if total_due %}text-danger{% else %}text-success{% endif %}">PKR {{ total_due|floatformat:0 }}</h3>
+    </div></div>
+  </div>
+  <div class="col-md-6">
+    <div class="card stat-card"><div class="card-body">
+      <small class="text-muted">Total Paid</small>
+      <h3 class="mb-0">PKR {{ total_paid|floatformat:0 }}</h3>
+    </div></div>
+  </div>
+</div>
+
+<div class="card stat-card">
+  <div class="card-body">
+    <h6 class="mb-3">Fee Vouchers</h6>
+
+    {% if fees %}
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Description</th>
+            <th>Amount</th>
+            <th>Due Date</th>
+            <th>Status</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for fee in fees %}
+          <tr>
+            <td>{{ fee.title }}</td>
+            <td>PKR {{ fee.amount|floatformat:0 }}</td>
+            <td>
+              {{ fee.due_date|date:"d M Y" }}
+              {% if not fee.paid and fee.due_date < today %}
+                <span class="badge bg-danger ms-1">Overdue</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if fee.paid %}
+                <span class="badge bg-success">Paid</span><br>
+                <small class="text-muted">{{ fee.get_method_display }} | {{ fee.transaction_id }}</small>
+              {% else %}
+                <span class="badge bg-warning text-dark">Unpaid</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              {% if not fee.paid %}
+                <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#payModal{{ fee.id }}">Pay Now</button>
+              {% else %}
+                <small class="text-muted">Paid on {{ fee.paid_on|date:"d M Y" }}</small>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="text-muted mb-0">No fee vouchers have been issued yet.</p>
+    {% endif %}
+  </div>
+</div>
+
+{% for fee in fees %}
+{% if not fee.paid %}
+<div class="modal fade" id="payModal{{ fee.id }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="fee_id" value="{{ fee.id }}">
+        <div class="modal-header">
+          <h5 class="modal-title">Pay Fee</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-1"><strong>{{ fee.title }}</strong></p>
+          <p class="text-muted">Amount: PKR {{ fee.amount|floatformat:0 }}</p>
+          <label class="form-label">Payment Method</label>
+          <select name="method" class="form-select" required>
+            <option value="" selected disabled>Select a method</option>
+            {% for value, label in methods %}
+              <option value="{{ value }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+          <small class="text-muted d-block mt-2">This is a demo payment for the project. No real money is charged.</small>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Confirm Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endfor %}
+
+{% else %}
+<div class="alert alert-warning">No student profile is linked to this account.</div>
+{% endif %}
+
+{% endblock %}

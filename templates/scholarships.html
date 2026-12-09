@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+
+{% block title %}Scholarships | UniSphere{% endblock %}
+{% block heading %}Scholarships{% endblock %}
+
+{% block content %}
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  {% endfor %}
+{% endif %}
+
+{% if student %}
+<div class="row g-3">
+  {% for row in rows %}
+  <div class="col-lg-6">
+    <div class="card stat-card h-100"><div class="card-body">
+      <div class="d-flex justify-content-between align-items-start">
+        <h6 class="mb-1">{{ row.scholarship.name }}</h6>
+        {% if row.application %}
+          <span class="badge {% if row.application.status == 'approved' %}bg-success{% elif row.application.status == 'rejected' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+            {{ row.application.get_status_display }}
+          </span>
+        {% endif %}
+      </div>
+      {% if row.scholarship.description %}
+        <p class="text-muted small mb-2">{{ row.scholarship.description }}</p>
+      {% endif %}
+      <p class="mb-1"><small class="text-muted">Amount:</small> PKR {{ row.scholarship.amount|floatformat:0 }}</p>
+      <p class="mb-1"><small class="text-muted">Minimum CGPA:</small> {{ row.scholarship.min_cgpa }}</p>
+      <p class="mb-3"><small class="text-muted">Deadline:</small> {{ row.scholarship.deadline|date:"d M Y" }}</p>
+
+      {% if row.application %}
+        <small class="text-muted">Applied on {{ row.application.applied_on|date:"d M Y" }}</small>
+      {% elif row.expired %}
+        <span class="badge bg-secondary">Closed</span>
+      {% elif not row.eligible %}
+        <span class="badge bg-danger">Not eligible (CGPA)</span>
+      {% else %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="scholarship_id" value="{{ row.scholarship.id }}">
+          <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+        </form>
+      {% endif %}
+    </div></div>
+  </div>
+  {% empty %}
+  <div class="col-12">
+    <div class="card stat-card"><div class="card-body">
+      <p class="text-muted mb-0">No scholarships are available at the moment.</p>
+    </div></div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="alert alert-warning">No student profile is linked to this account.</div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+
+{% block title %}Schedule | UniSphere{% endblock %}
+{% block heading %}Class Schedule{% endblock %}
+
+{% block content %}
+
+{% if student %}
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="card stat-card"><div class="card-body">
+      <small class="text-muted">Classes per Week</small>
+      <h3 class="mb-0">{{ total_classes }}</h3>
+    </div></div>
+  </div>
+  <div class="col-md-6">
+    <div class="card stat-card"><div class="card-body">
+      <small class="text-muted">Semester</small>
+      <h3 class="mb-0">{{ student.semester }}</h3>
+    </div></div>
+  </div>
+</div>
+
+<div class="row g-3">
+  {% for day in days %}
+  <div class="col-lg-4 col-md-6">
+    <div class="card stat-card h-100 {% if day.is_today %}border border-primary{% endif %}">
+      <div class="card-body">
+        <h6 class="mb-3">
+          {{ day.label }}
+          {% if day.is_today %}<span class="badge bg-primary ms-1">Today</span>{% endif %}
+        </h6>
+
+        {% if day.sessions %}
+          {% for s in day.sessions %}
+          <div class="mb-3 pb-3 {% if not forloop.last %}border-bottom{% endif %}">
+            <strong>{{ s.course.code }}</strong> - {{ s.course.name }}<br>
+            <small class="text-muted">
+              <i class="bi bi-clock me-1"></i>{{ s.start_time|time:"h:i A" }} - {{ s.end_time|time:"h:i A" }}
+            </small><br>
+            <small class="text-muted">
+              <i class="bi bi-geo-alt me-1"></i>{{ s.room }}
+              {% if s.teacher %} | <i class="bi bi-person me-1"></i>{{ s.teacher }}{% endif %}
+            </small>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted mb-0">No classes.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% else %}
+<div class="alert alert-warning">No student profile is linked to this account.</div>
+{% endif %}
+
+{% endblock %}
