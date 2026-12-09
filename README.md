@@ -29,3 +29,4 @@ Python, Django, SQLite, Bootstrap 5, HTML / CSS
 ## Authors
 - Noor Fatima
 - M. Abubakar
+- Uzair Ali Tahir
