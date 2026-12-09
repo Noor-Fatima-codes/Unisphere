@@ -2,7 +2,7 @@ from django.contrib import admin
 from .models import (
     Student, Course, Enrollment, Attendance, Fee, Result,
     Assignment, Submission, ClassSession, Announcement, Exam,
-    Scholarship, ScholarshipApplication,
+    Scholarship, ScholarshipApplication,ServiceRequest
 )
 
 admin.site.register(Student)
@@ -18,3 +18,4 @@ admin.site.register(Announcement)
 admin.site.register(Exam)
 admin.site.register(Scholarship)
 admin.site.register(ScholarshipApplication)
+admin.site.register(ServiceRequest)

@@ -7,7 +7,7 @@ from django.utils import timezone
 from .models import (
     Student, Course, Enrollment, Attendance, Fee, Result,
     Assignment, Submission, ClassSession, Announcement, Exam,
-    Scholarship, ScholarshipApplication,
+    Scholarship, ScholarshipApplication, ServiceRequest,
 )
 
 @login_required
@@ -345,3 +345,30 @@ def scholarships(request):
         })
 
     return render(request, 'scholarships.html', {'student': student, 'rows': rows})
+
+
+@login_required
+def requests(request):
+    student = Student.objects.filter(user=request.user).first()
+    if not student:
+        return render(request, 'requests.html', {'student': None})
+
+    if request.method == 'POST':
+        request_type = request.POST.get('request_type')
+        reason = request.POST.get('reason', '').strip()
+
+        if request_type not in dict(ServiceRequest.TYPE_CHOICES):
+            messages.error(request, "Please select a valid request type.")
+        else:
+            ServiceRequest.objects.create(
+                student=student, request_type=request_type, reason=reason
+            )
+            messages.success(request, "Your request has been submitted.")
+        return redirect('requests')
+
+    context = {
+        'student': student,
+        'items': ServiceRequest.objects.filter(student=student),
+        'types': ServiceRequest.TYPE_CHOICES,
+    }
+    return render(request, 'requests.html', context)

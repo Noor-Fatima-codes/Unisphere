@@ -215,3 +215,31 @@ class ScholarshipApplication(models.Model):
 
     def __str__(self):
         return f"{self.student.reg_no} -> {self.scholarship.name} ({self.status})"
+
+
+class ServiceRequest(models.Model):
+    TYPE_CHOICES = [
+        ('noc', 'No Objection Certificate (NOC)'),
+        ('transcript', 'Official Transcript'),
+        ('bonafide', 'Bonafide Certificate'),
+        ('character', 'Character Certificate'),
+        ('other', 'Other'),
+    ]
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    ]
+
+    student = models.ForeignKey(Student, on_delete=models.CASCADE)
+    request_type = models.CharField(max_length=20, choices=TYPE_CHOICES)
+    reason = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
+    remarks = models.CharField(max_length=255, blank=True)
+    requested_on = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-requested_on']
+
+    def __str__(self):
+        return f"{self.student.reg_no} | {self.get_request_type_display()} | {self.status}"
