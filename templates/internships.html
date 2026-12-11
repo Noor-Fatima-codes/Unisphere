@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+
+{% block title %}Internship | UniSphere{% endblock %}
+{% block heading %}Internship{% endblock %}
+
+{% block content %}
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  {% endfor %}
+{% endif %}
+
+{% if student %}
+<div class="row g-3">
+  {% for row in rows %}
+  <div class="col-lg-6">
+    <div class="card stat-card h-100"><div class="card-body">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <h6 class="mb-0">{{ row.internship.title }}</h6>
+          <small class="text-muted">{{ row.internship.company }}</small>
+        </div>
+        {% if row.application %}
+          <span class="badge {% if row.application.status == 'approved' %}bg-success{% elif row.application.status == 'rejected' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+            {{ row.application.get_status_display }}
+          </span>
+        {% endif %}
+      </div>
+
+      {% if row.internship.description %}
+        <p class="text-muted small mt-2 mb-2">{{ row.internship.description }}</p>
+      {% endif %}
+      <p class="mb-1"><i class="bi bi-geo-alt me-1"></i>{{ row.internship.location }}</p>
+      <p class="mb-1"><i class="bi bi-cash me-1"></i>
+        {% if row.internship.stipend %}PKR {{ row.internship.stipend|floatformat:0 }} / month{% else %}Unpaid{% endif %}
+      </p>
+      <p class="mb-3"><i class="bi bi-calendar-event me-1"></i>Deadline: {{ row.internship.deadline|date:"d M Y" }}</p>
+
+      {% if row.application %}
+        <small class="text-muted">Applied on {{ row.application.applied_on|date:"d M Y" }}</small>
+      {% elif row.expired %}
+        <span class="badge bg-secondary">Closed</span>
+      {% else %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="internship_id" value="{{ row.internship.id }}">
+          <textarea name="cover_note" rows="2" class="form-control form-control-sm mb-2" placeholder="Short cover note (optional)"></textarea>
+          <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+        </form>
+      {% endif %}
+    </div></div>
+  </div>
+  {% empty %}
+  <div class="col-12">
+    <div class="card stat-card"><div class="card-body">
+      <p class="text-muted mb-0">No internships are available at the moment.</p>
+    </div></div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="alert alert-warning">No student profile is linked to this account.</div>
+{% endif %}
+
+{% endblock %}

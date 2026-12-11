@@ -25,6 +25,8 @@
       <a class="nav-link {% if request.resolver_match.url_name == 'finance' %}active{% endif %}" href="{% url 'finance' %}"><i class="bi bi-cash-coin me-2"></i>Finance / Fee</a>
       <a class="nav-link {% if request.resolver_match.url_name == 'scholarships' %}active{% endif %}" href="{% url 'scholarships' %}"><i class="bi bi-award me-2"></i>Scholarships</a>
       <a class="nav-link {% if request.resolver_match.url_name == 'requests' %}active{% endif %}" href="{% url 'requests' %}"><i class="bi bi-envelope-paper me-2"></i>Requests</a>
+      <a class="nav-link {% if request.resolver_match.url_name == 'internships' %}active{% endif %}" href="{% url 'internships' %}"><i class="bi bi-briefcase me-2"></i>Internship</a>
+      <a class="nav-link {% if request.resolver_match.url_name == 'campus_life' %}active{% endif %}" href="{% url 'campus_life' %}"><i class="bi bi-people me-2"></i>Campus Life</a>
       <a class="nav-link {% if request.resolver_match.url_name == 'announcements' %}active{% endif %}" href="{% url 'announcements' %}"><i class="bi bi-megaphone me-2"></i>Announcements</a>
     </nav>
   </aside>

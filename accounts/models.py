@@ -243,3 +243,89 @@ class ServiceRequest(models.Model):
 
     def __str__(self):
         return f"{self.student.reg_no} | {self.get_request_type_display()} | {self.status}"
+
+class Internship(models.Model):
+    company = models.CharField(max_length=150)
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    location = models.CharField(max_length=100, default='Remote')
+    stipend = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    deadline = models.DateField()
+
+    class Meta:
+        ordering = ['deadline']
+
+    def __str__(self):
+        return f"{self.company} | {self.title}"
+
+
+class InternshipApplication(models.Model):
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    ]
+
+    internship = models.ForeignKey(Internship, on_delete=models.CASCADE)
+    student = models.ForeignKey(Student, on_delete=models.CASCADE)
+    cover_note = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
+    applied_on = models.DateField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('internship', 'student')
+
+    def __str__(self):
+        return f"{self.student.reg_no} -> {self.internship.title} ({self.status})"
+
+
+class Society(models.Model):
+    name = models.CharField(max_length=150)
+    description = models.TextField(blank=True)
+    president = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        ordering = ['name']
+        verbose_name_plural = 'societies'
+
+    def __str__(self):
+        return self.name
+
+
+class SocietyMembership(models.Model):
+    society = models.ForeignKey(Society, on_delete=models.CASCADE)
+    student = models.ForeignKey(Student, on_delete=models.CASCADE)
+    joined_on = models.DateField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('society', 'student')
+
+    def __str__(self):
+        return f"{self.student.reg_no} in {self.society.name}"
+
+
+class CampusEvent(models.Model):
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    society = models.ForeignKey(Society, on_delete=models.SET_NULL, null=True, blank=True)
+    date = models.DateField()
+    start_time = models.TimeField()
+    venue = models.CharField(max_length=100)
+
+    class Meta:
+        ordering = ['date', 'start_time']
+
+    def __str__(self):
+        return f"{self.title} | {self.date}"
+
+
+class EventRegistration(models.Model):
+    event = models.ForeignKey(CampusEvent, on_delete=models.CASCADE)
+    student = models.ForeignKey(Student, on_delete=models.CASCADE)
+    registered_on = models.DateField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('event', 'student')
+
+    def __str__(self):
+        return f"{self.student.reg_no} -> {self.event.title}"

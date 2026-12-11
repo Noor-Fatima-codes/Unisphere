@@ -13,7 +13,9 @@ urlpatterns = [
     path('announcements/', views.announcements, name='announcements'),
     path('exams/', views.exams, name='exams'),
     path('scholarships/', views.scholarships, name='scholarships'),
-        path('requests/', views.requests, name='requests'),
+    path('requests/', views.requests, name='requests'),
+    path('internships/', views.internships, name='internships'),
+    path('campus-life/', views.campus_life, name='campus_life'),
     path('profile/', views.profile, name='profile'),
     path(
         'password/',

@@ -7,7 +7,7 @@ from django.utils import timezone
 from .models import (
     Student, Course, Enrollment, Attendance, Fee, Result,
     Assignment, Submission, ClassSession, Announcement, Exam,
-    Scholarship, ScholarshipApplication, ServiceRequest,
+    Scholarship, ScholarshipApplication, ServiceRequest, Internship, InternshipApplication,     Society, SocietyMembership, CampusEvent, EventRegistration,
 )
 
 @login_required
@@ -372,3 +372,106 @@ def requests(request):
         'types': ServiceRequest.TYPE_CHOICES,
     }
     return render(request, 'requests.html', context)
+
+@login_required
+def internships(request):
+    student = Student.objects.filter(user=request.user).first()
+    if not student:
+        return render(request, 'internships.html', {'student': None})
+
+    today = timezone.localdate()
+
+    if request.method == 'POST':
+        internship = get_object_or_404(Internship, id=request.POST.get('internship_id'))
+        if internship.deadline < today:
+            messages.error(request, "The deadline for this internship has passed.")
+        else:
+            _, created = InternshipApplication.objects.get_or_create(
+                internship=internship,
+                student=student,
+                defaults={'cover_note': request.POST.get('cover_note', '').strip()},
+            )
+            if created:
+                messages.success(request, f"You have applied to {internship.company}.")
+            else:
+                messages.info(request, "You have already applied to this internship.")
+        return redirect('internships')
+
+    applications = {
+        a.internship_id: a for a in InternshipApplication.objects.filter(student=student)
+    }
+    rows = []
+    for i in Internship.objects.all():
+        rows.append({
+            'internship': i,
+            'application': applications.get(i.id),
+            'expired': i.deadline < today,
+        })
+
+    return render(request, 'internships.html', {'student': student, 'rows': rows})
+
+@login_required
+def campus_life(request):
+    student = Student.objects.filter(user=request.user).first()
+    if not student:
+        return render(request, 'campus_life.html', {'student': None})
+
+    today = timezone.localdate()
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+
+        if action in ('join', 'leave'):
+            society = get_object_or_404(Society, id=request.POST.get('society_id'))
+            if action == 'join':
+                _, created = SocietyMembership.objects.get_or_create(society=society, student=student)
+                if created:
+                    messages.success(request, f"You joined {society.name}.")
+                else:
+                    messages.info(request, f"You are already a member of {society.name}.")
+            else:
+                SocietyMembership.objects.filter(society=society, student=student).delete()
+                messages.warning(request, f"You left {society.name}.")
+
+        elif action in ('register', 'cancel'):
+            event = get_object_or_404(CampusEvent, id=request.POST.get('event_id'))
+            if action == 'register':
+                if event.date < today:
+                    messages.error(request, "This event has already taken place.")
+                else:
+                    _, created = EventRegistration.objects.get_or_create(event=event, student=student)
+                    if created:
+                        messages.success(request, f"You registered for {event.title}.")
+                    else:
+                        messages.info(request, "You are already registered for this event.")
+            else:
+                EventRegistration.objects.filter(event=event, student=student).delete()
+                messages.warning(request, f"Your registration for {event.title} was cancelled.")
+
+        return redirect('campus_life')
+
+    joined_ids = set(
+        SocietyMembership.objects.filter(student=student).values_list('society_id', flat=True)
+    )
+    registered_ids = set(
+        EventRegistration.objects.filter(student=student).values_list('event_id', flat=True)
+    )
+
+    societies = [
+        {
+            'society': s,
+            'joined': s.id in joined_ids,
+            'members': s.societymembership_set.count(),
+        }
+        for s in Society.objects.all()
+    ]
+    events = [
+        {'event': e, 'registered': e.id in registered_ids}
+        for e in CampusEvent.objects.filter(date__gte=today).select_related('society')
+    ]
+
+    return render(request, 'campus_life.html', {
+        'student': student,
+        'societies': societies,
+        'events': events,
+    })
