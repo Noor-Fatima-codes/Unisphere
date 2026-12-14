@@ -7,7 +7,7 @@ from django.utils import timezone
 from .models import (
     Student, Course, Enrollment, Attendance, Fee, Result,
     Assignment, Submission, ClassSession, Announcement, Exam,
-    Scholarship, ScholarshipApplication, ServiceRequest, Internship, InternshipApplication, Society, SocietyMembership, CampusEvent, EventRegistration, Election, Candidate, Vote,
+    Scholarship, ScholarshipApplication, ServiceRequest, Internship, InternshipApplication, Society, SocietyMembership, CampusEvent, EventRegistration, Election, Candidate, Vote, FYPProject, FYPMilestone,
 )
 
 @login_required
@@ -530,3 +530,59 @@ def evoting(request):
         })
 
     return render(request, 'evoting.html', {'student': student, 'rows': rows})
+
+
+@login_required
+def fyp(request):
+    student = Student.objects.filter(user=request.user).first()
+    if not student:
+        return render(request, 'fyp.html', {'student': None})
+
+    project = FYPProject.objects.filter(members=student).first()
+
+    if request.method == 'POST':
+        if project:
+            messages.info(request, "You already have an FYP project.")
+        else:
+            title = request.POST.get('title', '').strip()
+            if not title:
+                messages.error(request, "Please enter a project title.")
+            else:
+                project = FYPProject.objects.create(
+                    title=title,
+                    description=request.POST.get('description', '').strip(),
+                    supervisor=request.POST.get('supervisor', '').strip(),
+                )
+                project.members.add(student)
+
+                partner_reg = request.POST.get('partner_reg_no', '').strip()
+                if partner_reg:
+                    partner = Student.objects.filter(reg_no=partner_reg).exclude(id=student.id).first()
+                    if partner and not FYPProject.objects.filter(members=partner).exclude(id=project.id).exists():
+                        project.members.add(partner)
+                    else:
+                        messages.warning(
+                            request,
+                            "Your partner could not be added. Check the registration number, "
+                            "or the partner may already be in another project.",
+                        )
+                messages.success(request, "Your FYP proposal has been submitted.")
+        return redirect('fyp')
+
+    milestones = []
+    done_count = 0
+    progress = 0
+    if project:
+        milestones = list(project.fypmilestone_set.all())
+        done_count = sum(1 for m in milestones if m.completed)
+        progress = round(done_count * 100 / len(milestones)) if milestones else 0
+
+    return render(request, 'fyp.html', {
+        'student': student,
+        'project': project,
+        'members': project.members.all() if project else [],
+        'milestones': milestones,
+        'done_count': done_count,
+        'progress': progress,
+        'today': timezone.localdate(),
+    })

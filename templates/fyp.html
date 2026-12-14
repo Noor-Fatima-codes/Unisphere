@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+
+{% block title %}FYP | UniSphere{% endblock %}
+{% block heading %}Final Year Project{% endblock %}
+
+{% block content %}
+
+{% if messages %}
+  {% for message in messages %}
+    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
+      {{ message }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  {% endfor %}
+{% endif %}
+
+{% if student %}
+
+{% if project %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card stat-card"><div class="card-body">
+      <div class="d-flex justify-content-between align-items-start">
+        <h5 class="mb-1">{{ project.title }}</h5>
+        <span class="badge {% if project.status == 'approved' or project.status == 'completed' %}bg-success{% elif project.status == 'rejected' %}bg-danger{% elif project.status == 'in_progress' %}bg-primary{% else %}bg-warning text-dark{% endif %}">
+          {{ project.get_status_display }}
+        </span>
+      </div>
+      <small class="text-muted">Proposed on {{ project.created_on|date:"d M Y" }}</small>
+
+      {% if project.description %}
+        <p class="mt-3">{{ project.description }}</p>
+      {% endif %}
+
+      <p class="mb-1"><strong>Supervisor:</strong> {{ project.supervisor|default:"Not assigned yet" }}</p>
+      <p class="mb-1"><strong>Group Members:</strong></p>
+      <ul class="mb-3">
+        {% for m in members %}
+          <li>{{ m.user.get_full_name|default:m.user.username }} ({{ m.reg_no }})</li>
+        {% endfor %}
+      </ul>
+
+      {% if project.remarks %}
+        <div class="alert alert-info py-2 mb-0"><strong>Remarks:</strong> {{ project.remarks }}</div>
+      {% endif %}
+    </div></div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card stat-card"><div class="card-body">
+      <h6 class="mb-3">Milestones</h6>
+
+      {% if milestones %}
+        <div class="progress mb-1" style="height: 8px;">
+          <div class="progress-bar bg-success" style="width: {{ progress }}%;"></div>
+        </div>
+        <small class="text-muted d-block mb-3">{{ done_count }} of {{ milestones|length }} completed ({{ progress }}%)</small>
+
+        {% for m in milestones %}
+          <div class="d-flex justify-content-between align-items-start mb-2">
+            <div>
+              {% if m.completed %}<i class="bi bi-check-circle-fill text-success me-1"></i>
+              {% else %}<i class="bi bi-circle me-1"></i>{% endif %}
+              {{ m.title }}<br>
+              <small class="text-muted">Due {{ m.due_date|date:"d M Y" }}</small>
+            </div>
+            {% if not m.completed and m.due_date < today %}
+              <span class="badge bg-danger">Overdue</span>
+            {% endif %}
+          </div>
+        {% endfor %}
+      {% else %}
+        <p class="text-muted mb-0">No milestones have been set yet.</p>
+      {% endif %}
+    </div></div>
+  </div>
+</div>
+
+{% else %}
+<div class="row">
+  <div class="col-lg-7">
+    <div class="card stat-card"><div class="card-body">
+      <h6 class="mb-3">Submit FYP Proposal</h6>
+      <form method="post">
+        {% csrf_token %}
+        <div class="mb-3">
+          <label class="form-label">Project Title</label>
+          <input type="text" name="title" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Description</label>
+          <textarea name="description" rows="4" class="form-control" placeholder="Briefly describe your project idea"></textarea>
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label class="form-label">Preferred Supervisor (optional)</label>
+            <input type="text" name="supervisor" class="form-control">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Partner Registration No. (optional)</label>
+            <input type="text" name="partner_reg_no" class="form-control">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Submit Proposal</button>
+      </form>
+    </div></div>
+  </div>
+</div>
+{% endif %}
+
+{% else %}
+<div class="alert alert-warning">No student profile is linked to this account.</div>
+{% endif %}
+
+{% endblock %}

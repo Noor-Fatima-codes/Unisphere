@@ -363,3 +363,36 @@ class Vote(models.Model):
 
     def __str__(self):
         return f"{self.student.reg_no} voted in {self.election.title}"
+
+class FYPProject(models.Model):
+    STATUS_CHOICES = [
+        ('proposed', 'Proposed'),
+        ('approved', 'Approved'),
+        ('in_progress', 'In Progress'),
+        ('completed', 'Completed'),
+        ('rejected', 'Rejected'),
+    ]
+
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    supervisor = models.CharField(max_length=100, blank=True)
+    members = models.ManyToManyField(Student)
+    status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='proposed')
+    remarks = models.CharField(max_length=255, blank=True)
+    created_on = models.DateField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.title} ({self.status})"
+
+
+class FYPMilestone(models.Model):
+    project = models.ForeignKey(FYPProject, on_delete=models.CASCADE)
+    title = models.CharField(max_length=150)
+    due_date = models.DateField()
+    completed = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ['due_date']
+
+    def __str__(self):
+        return f"{self.project.title} | {self.title}"
