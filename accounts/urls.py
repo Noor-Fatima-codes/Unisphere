@@ -18,6 +18,7 @@ urlpatterns = [
     path('campus-life/', views.campus_life, name='campus_life'),
     path('e-voting/', views.evoting, name='evoting'),
     path('fyp/', views.fyp, name='fyp'),
+    path('obe/', views.obe, name='obe'),
     path('profile/', views.profile, name='profile'),
     path(
         'password/',

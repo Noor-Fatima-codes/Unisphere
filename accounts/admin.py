@@ -7,6 +7,7 @@ from .models import (
     Society, SocietyMembership, CampusEvent, EventRegistration,
     Election, Candidate, Vote,
     FYPProject, FYPMilestone,
+    CLO, CLOScore,
 )
 
 admin.site.register(Student)
@@ -34,3 +35,5 @@ admin.site.register(Candidate)
 admin.site.register(Vote)
 admin.site.register(FYPProject)
 admin.site.register(FYPMilestone)
+admin.site.register(CLO)
+admin.site.register(CLOScore)

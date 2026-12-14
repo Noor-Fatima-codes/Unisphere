@@ -396,3 +396,30 @@ class FYPMilestone(models.Model):
 
     def __str__(self):
         return f"{self.project.title} | {self.title}"
+
+
+class CLO(models.Model):
+    course = models.ForeignKey(Course, on_delete=models.CASCADE)
+    code = models.CharField(max_length=10)  # e.g. CLO1
+    description = models.CharField(max_length=255)
+    plo = models.CharField(max_length=10)  # e.g. PLO1
+
+    class Meta:
+        ordering = ['course__code', 'code']
+        unique_together = ('course', 'code')
+
+    def __str__(self):
+        return f"{self.course.code} | {self.code} -> {self.plo}"
+
+
+class CLOScore(models.Model):
+    enrollment = models.ForeignKey(Enrollment, on_delete=models.CASCADE)
+    clo = models.ForeignKey(CLO, on_delete=models.CASCADE)
+    marks_obtained = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    total_marks = models.DecimalField(max_digits=5, decimal_places=2, default=10)
+
+    class Meta:
+        unique_together = ('enrollment', 'clo')
+
+    def __str__(self):
+        return f"{self.enrollment} | {self.clo.code} | {self.marks_obtained}/{self.total_marks}"

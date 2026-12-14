@@ -7,7 +7,8 @@ from django.utils import timezone
 from .models import (
     Student, Course, Enrollment, Attendance, Fee, Result,
     Assignment, Submission, ClassSession, Announcement, Exam,
-    Scholarship, ScholarshipApplication, ServiceRequest, Internship, InternshipApplication, Society, SocietyMembership, CampusEvent, EventRegistration, Election, Candidate, Vote, FYPProject, FYPMilestone,
+    Scholarship, ScholarshipApplication, ServiceRequest, Internship, InternshipApplication, Society, SocietyMembership, CampusEvent, EventRegistration, Election,
+    Candidate, Vote, FYPProject, FYPMilestone, CLO, CLOScore,
 )
 
 @login_required
@@ -585,4 +586,58 @@ def fyp(request):
         'done_count': done_count,
         'progress': progress,
         'today': timezone.localdate(),
+    })
+
+@login_required
+def obe(request):
+    student = Student.objects.filter(user=request.user).first()
+    if not student:
+        return render(request, 'obe.html', {'student': None})
+
+    enrollments = Enrollment.objects.filter(student=student).select_related('course')
+    scores = {
+        s.clo_id: s
+        for s in CLOScore.objects.filter(enrollment__in=enrollments)
+    }
+
+    threshold = 50
+    courses = []
+    plo_totals = {}
+    achieved_count = 0
+    clo_count = 0
+
+    for e in enrollments:
+        clo_rows = []
+        for clo in CLO.objects.filter(course=e.course):
+            s = scores.get(clo.id)
+            percent = None
+            achieved = None
+            if s and s.total_marks:
+                obtained = float(s.marks_obtained)
+                total = float(s.total_marks)
+                percent = round(obtained * 100 / total)
+                achieved = percent >= threshold
+                totals = plo_totals.setdefault(clo.plo, [0.0, 0.0])
+                totals[0] += obtained
+                totals[1] += total
+                clo_count += 1
+                if achieved:
+                    achieved_count += 1
+            clo_rows.append({'clo': clo, 'score': s, 'percent': percent, 'achieved': achieved})
+        if clo_rows:
+            courses.append({'course': e.course, 'rows': clo_rows})
+
+    plo_rows = [
+        {'plo': plo, 'percent': round(t[0] * 100 / t[1]), 'achieved': (t[0] * 100 / t[1]) >= threshold}
+        for plo, t in sorted(plo_totals.items())
+        if t[1]
+    ]
+
+    return render(request, 'obe.html', {
+        'student': student,
+        'courses': courses,
+        'plo_rows': plo_rows,
+        'achieved_count': achieved_count,
+        'clo_count': clo_count,
+        'threshold': threshold,
     })

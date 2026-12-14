@@ -29,6 +29,7 @@
       <a class="nav-link {% if request.resolver_match.url_name == 'campus_life' %}active{% endif %}" href="{% url 'campus_life' %}"><i class="bi bi-people me-2"></i>Campus Life</a>
       <a class="nav-link {% if request.resolver_match.url_name == 'evoting' %}active{% endif %}" href="{% url 'evoting' %}"><i class="bi bi-check2-all me-2"></i>E-Voting</a>
       <a class="nav-link {% if request.resolver_match.url_name == 'fyp' %}active{% endif %}" href="{% url 'fyp' %}"><i class="bi bi-mortarboard me-2"></i>FYP</a>
+      <a class="nav-link {% if request.resolver_match.url_name == 'obe' %}active{% endif %}" href="{% url 'obe' %}"><i class="bi bi-bullseye me-2"></i>OBE</a>
       <a class="nav-link {% if request.resolver_match.url_name == 'announcements' %}active{% endif %}" href="{% url 'announcements' %}"><i class="bi bi-megaphone me-2"></i>Announcements</a>
     </nav>
   </aside>
