@@ -5,6 +5,7 @@ from .models import (
     Scholarship, ScholarshipApplication, ServiceRequest,
     Internship, InternshipApplication,
     Society, SocietyMembership, CampusEvent, EventRegistration,
+    Election, Candidate, Vote,
 )
 
 admin.site.register(Student)
@@ -27,3 +28,6 @@ admin.site.register(Society)
 admin.site.register(SocietyMembership)
 admin.site.register(CampusEvent)
 admin.site.register(EventRegistration)
+admin.site.register(Election)
+admin.site.register(Candidate)
+admin.site.register(Vote)

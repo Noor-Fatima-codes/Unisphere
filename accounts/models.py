@@ -329,3 +329,37 @@ class EventRegistration(models.Model):
 
     def __str__(self):
         return f"{self.student.reg_no} -> {self.event.title}"
+
+class Election(models.Model):
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    start_date = models.DateField()
+    end_date = models.DateField()
+
+    class Meta:
+        ordering = ['-start_date']
+
+    def __str__(self):
+        return self.title
+
+
+class Candidate(models.Model):
+    election = models.ForeignKey(Election, on_delete=models.CASCADE)
+    name = models.CharField(max_length=100)
+    manifesto = models.TextField(blank=True)
+
+    def __str__(self):
+        return f"{self.name} ({self.election.title})"
+
+
+class Vote(models.Model):
+    election = models.ForeignKey(Election, on_delete=models.CASCADE)
+    student = models.ForeignKey(Student, on_delete=models.CASCADE)
+    candidate = models.ForeignKey(Candidate, on_delete=models.CASCADE)
+    voted_on = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('election', 'student')
+
+    def __str__(self):
+        return f"{self.student.reg_no} voted in {self.election.title}"

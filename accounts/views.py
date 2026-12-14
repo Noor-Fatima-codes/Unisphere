@@ -7,7 +7,7 @@ from django.utils import timezone
 from .models import (
     Student, Course, Enrollment, Attendance, Fee, Result,
     Assignment, Submission, ClassSession, Announcement, Exam,
-    Scholarship, ScholarshipApplication, ServiceRequest, Internship, InternshipApplication,     Society, SocietyMembership, CampusEvent, EventRegistration,
+    Scholarship, ScholarshipApplication, ServiceRequest, Internship, InternshipApplication, Society, SocietyMembership, CampusEvent, EventRegistration, Election, Candidate, Vote,
 )
 
 @login_required
@@ -475,3 +475,58 @@ def campus_life(request):
         'societies': societies,
         'events': events,
     })
+@login_required
+def evoting(request):
+    student = Student.objects.filter(user=request.user).first()
+    if not student:
+        return render(request, 'evoting.html', {'student': None})
+
+    today = timezone.localdate()
+
+    if request.method == 'POST':
+        election = get_object_or_404(Election, id=request.POST.get('election_id'))
+        candidate = get_object_or_404(
+            Candidate, id=request.POST.get('candidate_id'), election=election
+        )
+        if not (election.start_date <= today <= election.end_date):
+            messages.error(request, "Voting for this election is not open.")
+        elif Vote.objects.filter(election=election, student=student).exists():
+            messages.info(request, "You have already voted in this election.")
+        else:
+            Vote.objects.create(election=election, student=student, candidate=candidate)
+            messages.success(request, "Your vote has been recorded. Thank you for voting.")
+        return redirect('evoting')
+
+    voted_ids = set(Vote.objects.filter(student=student).values_list('election_id', flat=True))
+    rows = []
+
+    for e in Election.objects.all():
+        if today < e.start_date:
+            status = 'upcoming'
+        elif today > e.end_date:
+            status = 'closed'
+        else:
+            status = 'open'
+
+        candidates = list(e.candidate_set.all())
+        results = []
+        if status == 'closed':
+            total = Vote.objects.filter(election=e).count()
+            for c in candidates:
+                count = Vote.objects.filter(candidate=c).count()
+                results.append({
+                    'candidate': c,
+                    'votes': count,
+                    'percent': round(count * 100 / total) if total else 0,
+                })
+            results.sort(key=lambda r: r['votes'], reverse=True)
+
+        rows.append({
+            'election': e,
+            'status': status,
+            'voted': e.id in voted_ids,
+            'candidates': candidates,
+            'results': results,
+        })
+
+    return render(request, 'evoting.html', {'student': student, 'rows': rows})
