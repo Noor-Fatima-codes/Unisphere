@@ -15,8 +15,12 @@
       <small class="text-muted">Smart University Student Portal</small>
     </div>
 
-    {% if form.errors %}
-      <div class="alert alert-danger py-2">Invalid username or password.</div>
+    {% for message in messages %}
+      <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} py-2">{{ message }}</div>
+    {% endfor %}
+
+    {% if error %}
+      <div class="alert alert-danger py-2">{{ error }}</div>
     {% endif %}
 
     <form method="post">
@@ -29,7 +33,7 @@
         <label class="form-label">Password</label>
         <input type="password" name="password" class="form-control" required>
       </div>
-      <button type="submit" class="btn btn-primary w-100">Login</button>
+      <button type="submit" class="btn btn-primary w-100">Continue</button>
     </form>
   </div>
 </body>

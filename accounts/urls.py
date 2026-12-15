@@ -28,6 +28,7 @@ urlpatterns = [
         ),
         name='password_change',
     ),
-    path('login/', auth_views.LoginView.as_view(template_name='login.html'), name='login'),
+        path('login/', views.login_view, name='login'),
+    path('verify-otp/', views.verify_otp, name='verify_otp'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
 ]

@@ -134,3 +134,7 @@ MAILERS = {
 
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+
+# Demo only: shows the OTP on the screen. Set to False for real use.
+OTP_SHOW_ON_SCREEN = True

@@ -1,4 +1,11 @@
 import uuid
+import secrets
+import time
+
+from django.conf import settings
+from django.contrib.auth import authenticate, login
+from django.contrib.auth.models import User
+from django.core.mail import send_mail
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
@@ -10,6 +17,7 @@ from .models import (
     Scholarship, ScholarshipApplication, ServiceRequest, Internship, InternshipApplication, Society, SocietyMembership, CampusEvent, EventRegistration, Election,
     Candidate, Vote, FYPProject, FYPMilestone, CLO, CLOScore,
 )
+
 
 @login_required
 def dashboard(request):
@@ -641,3 +649,76 @@ def obe(request):
         'clo_count': clo_count,
         'threshold': threshold,
     })
+
+OTP_VALID_SECONDS = 300
+OTP_MAX_ATTEMPTS = 5
+OTP_SESSION_KEYS = ('otp_user_id', 'otp_code', 'otp_expires', 'otp_attempts')
+
+
+def clear_otp_session(request):
+    for key in OTP_SESSION_KEYS:
+        request.session.pop(key, None)
+
+
+def login_view(request):
+    if request.user.is_authenticated:
+        return redirect('dashboard')
+
+    error = None
+    if request.method == 'POST':
+        user = authenticate(
+            request,
+            username=request.POST.get('username', '').strip(),
+            password=request.POST.get('password', ''),
+        )
+        if user is None:
+            error = "Invalid username or password."
+        else:
+            code = f"{secrets.randbelow(1000000):06d}"
+            request.session['otp_user_id'] = user.id
+            request.session['otp_code'] = code
+            request.session['otp_expires'] = time.time() + OTP_VALID_SECONDS
+            request.session['otp_attempts'] = 0
+
+            if user.email:
+                send_mail(
+                    'Your UniSphere verification code',
+                    f"Your one-time code is {code}. It is valid for 5 minutes.",
+                    None,
+                    [user.email],
+                    fail_silently=True,
+                )
+            if settings.OTP_SHOW_ON_SCREEN:
+                messages.info(request, f"Demo mode: your verification code is {code}")
+            return redirect('verify_otp')
+
+    return render(request, 'login.html', {'error': error})
+
+
+def verify_otp(request):
+    user_id = request.session.get('otp_user_id')
+    if not user_id:
+        return redirect('login')
+
+    if request.method == 'POST':
+        attempts = request.session.get('otp_attempts', 0) + 1
+        request.session['otp_attempts'] = attempts
+
+        if time.time() > request.session.get('otp_expires', 0):
+            clear_otp_session(request)
+            messages.error(request, "The code has expired. Please log in again.")
+            return redirect('login')
+        if attempts > OTP_MAX_ATTEMPTS:
+            clear_otp_session(request)
+            messages.error(request, "Too many wrong attempts. Please log in again.")
+            return redirect('login')
+
+        entered = request.POST.get('otp', '').strip()
+        if entered == request.session.get('otp_code'):
+            user = get_object_or_404(User, id=user_id)
+            clear_otp_session(request)
+            login(request, user)
+            return redirect('dashboard')
+        messages.error(request, "Incorrect code. Please try again.")
+
+    return render(request, 'verify_otp.html')
