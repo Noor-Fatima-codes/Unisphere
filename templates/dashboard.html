@@ -1,67 +1,85 @@
 {% extends 'base.html' %}
 
-{% block title %}Dashboard | UniSphere{% endblock %}
-{% block heading %}Dashboard{% endblock %}
+{% block title %}Student Homepage | UniSphere{% endblock %}
+{% block heading %}Student Homepage{% endblock %}
 
 {% block content %}
+
 <div class="row g-3 mb-4">
-  <div class="col-md-3 col-sm-6">
-    <div class="card stat-card"><div class="card-body">
+  <div class="col-md-3 col-6">
+    <div class="card stat-card"><div class="card-body py-3">
       <small class="text-muted">CGPA</small>
-      <h3 class="mb-0">{{ student.cgpa|default:"0.00" }}</h3>
+      <h4 class="mb-0">{{ student.cgpa|default:"0.00" }}</h4>
     </div></div>
   </div>
-  <div class="col-md-3 col-sm-6">
-    <div class="card stat-card"><div class="card-body">
+  <div class="col-md-3 col-6">
+    <div class="card stat-card"><div class="card-body py-3">
       <small class="text-muted">Attendance</small>
-      <h3 class="mb-0">{{ attendance_percent }}%</h3>
+      <h4 class="mb-0">{{ attendance_percent }}%</h4>
     </div></div>
   </div>
-  <div class="col-md-3 col-sm-6">
-    <div class="card stat-card"><div class="card-body">
+  <div class="col-md-3 col-6">
+    <div class="card stat-card"><div class="card-body py-3">
       <small class="text-muted">Enrolled Courses</small>
-      <h3 class="mb-0">{{ enrolled_count }}</h3>
+      <h4 class="mb-0">{{ enrolled_count }}</h4>
     </div></div>
   </div>
-  <div class="col-md-3 col-sm-6">
-    <div class="card stat-card"><div class="card-body">
+  <div class="col-md-3 col-6">
+    <div class="card stat-card"><div class="card-body py-3">
       <small class="text-muted">Fee Status</small>
-      <h3 class="mb-0 {% if fee_status == 'Due' %}text-danger{% elif fee_status == 'Paid' %}text-success{% endif %}">{{ fee_status }}</h3>
+      <h4 class="mb-0 {% if fee_status == 'Due' %}text-danger{% elif fee_status == 'Paid' %}text-success{% endif %}">{{ fee_status }}</h4>
     </div></div>
   </div>
 </div>
 
 <div class="row g-3">
-  <div class="col-lg-8">
-    <div class="card stat-card"><div class="card-body">
-      <div class="d-flex justify-content-between align-items-center mb-3">
-        <h6 class="mb-0">Announcements</h6>
-        <a href="{% url 'announcements' %}" class="small">View all</a>
-      </div>
+  <div class="col-lg-4">
+    <div class="notice-card">
+      <h6 class="mb-3">Important Notice</h6>
+
       {% for a in announcements %}
         <div class="mb-3 {% if not forloop.last %}pb-3 border-bottom{% endif %}">
           <strong>{{ a.title }}</strong>
           {% if a.important %}<span class="badge bg-danger ms-1">Important</span>{% endif %}
           <br><small class="text-muted">{{ a.posted_on|date:"d M Y" }}</small>
-          <p class="mb-0 mt-1">{{ a.message|truncatechars:140 }}</p>
+          <p class="mb-0 mt-1 small">{{ a.message|truncatechars:140 }}</p>
         </div>
       {% empty %}
-        <p class="text-muted mb-0">No announcements at the moment.</p>
+        <p class="text-muted text-center">No announcements at the moment.</p>
       {% endfor %}
-    </div></div>
-  </div>
-  <div class="col-lg-4">
-    <div class="card stat-card"><div class="card-body">
-      <h6 class="mb-3">Upcoming Deadlines</h6>
+      <div class="text-center mb-3"><a href="{% url 'announcements' %}" class="small">View all announcements</a></div>
+
+      <h6 class="mb-2 mt-3">Upcoming Deadlines</h6>
       {% for d in deadlines %}
-        <div class="mb-2">
+        <div class="mb-2 small">
           <strong>{{ d.course.code }}</strong> - {{ d.title }}<br>
-          <small class="text-muted">Due {{ d.due_date|date:"d M Y" }}</small>
+          <span class="text-muted">Due {{ d.due_date|date:"d M Y" }}</span>
         </div>
       {% empty %}
-        <p class="text-muted mb-0">No upcoming deadlines.</p>
+        <p class="text-muted small mb-0">No upcoming deadlines.</p>
       {% endfor %}
-    </div></div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="tile-grid">
+      <a class="tile" href="{% url 'profile' %}"><span class="tile-title">Personal Information</span><i class="bi bi-person-vcard tile-icon ic-blue"></i></a>
+      <a class="tile" href="{% url 'enrollment' %}"><span class="tile-title">Enrollment</span><i class="bi bi-journal-plus tile-icon ic-teal"></i></a>
+      <a class="tile" href="{% url 'schedule' %}"><span class="tile-title">Class Schedule</span><i class="bi bi-calendar-week tile-icon ic-red"></i></a>
+      <a class="tile" href="{% url 'attendance' %}"><span class="tile-title">Attendance</span><i class="bi bi-check2-square tile-icon ic-gold"></i></a>
+      <a class="tile" href="{% url 'assignments' %}"><span class="tile-title">Assignments</span><i class="bi bi-file-earmark-text tile-icon ic-blue"></i></a>
+      <a class="tile" href="{% url 'exams' %}"><span class="tile-title">Examinations</span><i class="bi bi-pencil-square tile-icon ic-purple"></i></a>
+      <a class="tile" href="{% url 'results' %}"><span class="tile-title">Results</span><i class="bi bi-bar-chart-line tile-icon ic-green"></i></a>
+      <a class="tile" href="{% url 'obe' %}"><span class="tile-title">OBE Achievement</span><i class="bi bi-bullseye tile-icon ic-red"></i></a>
+      <a class="tile" href="{% url 'finance' %}"><span class="tile-title">Finance / Fee</span><i class="bi bi-cash-coin tile-icon ic-gold"></i></a>
+      <a class="tile" href="{% url 'scholarships' %}"><span class="tile-title">Scholarships</span><i class="bi bi-award tile-icon ic-orange"></i></a>
+      <a class="tile" href="{% url 'requests' %}"><span class="tile-title">Student Requests</span><i class="bi bi-envelope-paper tile-icon ic-teal"></i></a>
+      <a class="tile" href="{% url 'internships' %}"><span class="tile-title">Internship</span><i class="bi bi-briefcase tile-icon ic-orange"></i></a>
+      <a class="tile" href="{% url 'fyp' %}"><span class="tile-title">Final Year Project</span><i class="bi bi-mortarboard tile-icon ic-purple"></i></a>
+      <a class="tile" href="{% url 'campus_life' %}"><span class="tile-title">Campus Life</span><i class="bi bi-people tile-icon ic-green"></i></a>
+      <a class="tile" href="{% url 'evoting' %}"><span class="tile-title">E-Voting</span><i class="bi bi-check2-all tile-icon ic-gold"></i></a>
+      <a class="tile" href="{% url 'announcements' %}"><span class="tile-title">Announcements</span><i class="bi bi-megaphone tile-icon ic-blue"></i></a>
+    </div>
   </div>
 </div>
 {% endblock %}

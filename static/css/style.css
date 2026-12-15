@@ -1,75 +1,111 @@
 :root {
   --us-primary: #1e3a8a;
   --us-accent: #0ea5e9;
-  --us-bg: #f1f5f9;
-  --us-sidebar: #0f172a;
+  --us-dark: #2f2a26;
+  --us-bg: #f7f5f2;
+  --us-border: #d9d4cc;
 }
 
 body {
-  background: var(--us-bg);
+  background-color: var(--us-bg);
+  background-image: repeating-linear-gradient(135deg, rgba(0,0,0,.018) 0 2px, transparent 2px 14px);
   font-family: 'Segoe UI', sans-serif;
+  color: #212529;
 }
 
-.sidebar {
-  width: 250px;
-  min-height: 100vh;
-  background: var(--us-sidebar);
-  position: fixed;
-  top: 0;
-  left: 0;
-  overflow-y: auto;
-}
-.sidebar .brand {
-  color: #fff;
-  font-weight: 700;
-  font-size: 1.3rem;
-  padding: 1.2rem 1.5rem;
-  border-bottom: 1px solid #1e293b;
-}
-.sidebar .nav-link {
-  color: #cbd5e1;
-  padding: .65rem 1.5rem;
-  border-left: 3px solid transparent;
-}
-.sidebar .nav-link:hover,
-.sidebar .nav-link.active {
-  color: #fff;
-  background: #1e293b;
-  border-left-color: var(--us-accent);
-}
-
-.main-content {
-  margin-left: 250px;
-  padding: 1.5rem 2rem;
-}
-.topbar {
+/* Top bar */
+.topnav {
   background: #fff;
-  border-radius: 12px;
-  padding: .8rem 1.2rem;
-  box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  border-bottom: 1px solid var(--us-border);
+  box-shadow: 0 1px 3px rgba(0,0,0,.06);
+  padding: .6rem 1.5rem;
 }
+.topnav .brand {
+  font-weight: 700;
+  font-size: 1.25rem;
+  color: var(--us-primary);
+  text-decoration: none;
+}
+.menu-btn {
+  border: 2px solid var(--us-dark);
+  background: #fff;
+  color: var(--us-dark);
+  font-weight: 600;
+  border-radius: 6px;
+}
+.menu-btn:hover, .menu-btn.show {
+  background: var(--us-dark);
+  color: #fff;
+}
+.dropdown-menu { max-height: 70vh; overflow-y: auto; }
+.dropdown-menu .dropdown-item i { display: inline-block; width: 1.5rem; }
 
+.page-wrap { padding: 1.5rem; max-width: 1400px; margin: 0 auto; }
+
+/* Homepage */
+.notice-card {
+  background: #fff;
+  border: 1px solid var(--us-border);
+  border-radius: 8px;
+  padding: 1.2rem;
+}
+.notice-card h6 { text-align: center; font-weight: 700; }
+
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 1rem;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  height: 185px;
+  padding: 1rem;
+  background: #fff;
+  border: 1px solid var(--us-border);
+  border-radius: 8px;
+  text-decoration: none;
+  color: #212529;
+  transition: transform .15s, box-shadow .15s;
+}
+.tile:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 16px rgba(0,0,0,.12);
+  color: #000;
+}
+.tile-title { font-weight: 600; font-size: .95rem; text-align: center; }
+.tile-icon { font-size: 3.4rem; margin: auto 0; }
+.ic-blue { color: #2563eb; }
+.ic-green { color: #16a34a; }
+.ic-orange { color: #ea580c; }
+.ic-red { color: #dc2626; }
+.ic-purple { color: #7c3aed; }
+.ic-teal { color: #0d9488; }
+.ic-gold { color: #b7791f; }
+
+/* Cards used on inner pages */
 .stat-card {
-  border: 0;
-  border-radius: 14px;
-  box-shadow: 0 2px 8px rgba(0,0,0,.06);
-  transition: transform .15s;
+  border: 1px solid var(--us-border);
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.05);
 }
-.stat-card:hover { transform: translateY(-3px); }
 
-.login-page {
-  min-height: 100vh;
-  background: linear-gradient(135deg, #1e3a8a, #0ea5e9);
-}
+/* Login and OTP pages */
+.login-page { min-height: 100vh; }
 .login-card {
-  border: 0;
-  border-radius: 18px;
-  box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  border: 1px solid var(--us-border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.12);
 }
-
-@media (max-width: 768px) {
-  .sidebar { position: static; width: 100%; min-height: auto; }
-  .main-content { margin-left: 0; padding: 1rem; }
+.login-page .btn-primary {
+  background: var(--us-dark);
+  border-color: var(--us-dark);
+}
+.login-page .btn-primary:hover {
+  background: #000;
+  border-color: #000;
 }
 
 .password-form input {
@@ -80,3 +116,8 @@ body {
   border-radius: .375rem;
 }
 .password-form ul { font-size: .85rem; color: #6c757d; padding-left: 1.2rem; }
+
+@media (max-width: 768px) {
+  .page-wrap { padding: 1rem; }
+  .tile { height: 160px; }
+}

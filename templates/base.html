@@ -11,39 +11,50 @@
 </head>
 <body>
 
-  <aside class="sidebar">
-    <div class="brand"><i class="bi bi-mortarboard-fill"></i> UniSphere</div>
-    <nav class="nav flex-column mt-2">
-      <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}"><i class="bi bi-speedometer2 me-2"></i>Dashboard</a>
-      <a class="nav-link {% if request.resolver_match.url_name == 'profile' or request.resolver_match.url_name == 'password_change' %}active{% endif %}" href="{% url 'profile' %}"><i class="bi bi-person me-2"></i>Profile</a>
-      <a class="nav-link {% if request.resolver_match.url_name == 'enrollment' %}active{% endif %}" href="{% url 'enrollment' %}"><i class="bi bi-journal-plus me-2"></i>Enrollment</a>
-      <a class="nav-link {% if request.resolver_match.url_name == 'schedule' %}active{% endif %}" href="{% url 'schedule' %}"><i class="bi bi-calendar-week me-2"></i>Schedule</a>
-      <a class="nav-link {% if request.resolver_match.url_name == 'attendance' %}active{% endif %}" href="{% url 'attendance' %}"><i class="bi bi-check2-square me-2"></i>Attendance</a>
-      <a class="nav-link {% if request.resolver_match.url_name == 'assignments' %}active{% endif %}" href="{% url 'assignments' %}"><i class="bi bi-file-earmark-text me-2"></i>Assignments</a>
-      <a class="nav-link {% if request.resolver_match.url_name == 'exams' %}active{% endif %}" href="{% url 'exams' %}"><i class="bi bi-pencil-square me-2"></i>Exams</a>
-      <a class="nav-link {% if request.resolver_match.url_name == 'results' %}active{% endif %}" href="{% url 'results' %}"><i class="bi bi-bar-chart me-2"></i>Results</a>
-      <a class="nav-link {% if request.resolver_match.url_name == 'finance' %}active{% endif %}" href="{% url 'finance' %}"><i class="bi bi-cash-coin me-2"></i>Finance / Fee</a>
-      <a class="nav-link {% if request.resolver_match.url_name == 'scholarships' %}active{% endif %}" href="{% url 'scholarships' %}"><i class="bi bi-award me-2"></i>Scholarships</a>
-      <a class="nav-link {% if request.resolver_match.url_name == 'requests' %}active{% endif %}" href="{% url 'requests' %}"><i class="bi bi-envelope-paper me-2"></i>Requests</a>
-      <a class="nav-link {% if request.resolver_match.url_name == 'internships' %}active{% endif %}" href="{% url 'internships' %}"><i class="bi bi-briefcase me-2"></i>Internship</a>
-      <a class="nav-link {% if request.resolver_match.url_name == 'campus_life' %}active{% endif %}" href="{% url 'campus_life' %}"><i class="bi bi-people me-2"></i>Campus Life</a>
-      <a class="nav-link {% if request.resolver_match.url_name == 'evoting' %}active{% endif %}" href="{% url 'evoting' %}"><i class="bi bi-check2-all me-2"></i>E-Voting</a>
-      <a class="nav-link {% if request.resolver_match.url_name == 'fyp' %}active{% endif %}" href="{% url 'fyp' %}"><i class="bi bi-mortarboard me-2"></i>FYP</a>
-      <a class="nav-link {% if request.resolver_match.url_name == 'obe' %}active{% endif %}" href="{% url 'obe' %}"><i class="bi bi-bullseye me-2"></i>OBE</a>
-      <a class="nav-link {% if request.resolver_match.url_name == 'announcements' %}active{% endif %}" href="{% url 'announcements' %}"><i class="bi bi-megaphone me-2"></i>Announcements</a>
-    </nav>
-  </aside>
-
-  <main class="main-content">
-    <div class="topbar d-flex justify-content-between align-items-center mb-4">
-      <h5 class="mb-0">{% block heading %}Dashboard{% endblock %}</h5>
-      <div class="d-flex align-items-center gap-3">
-        <span><i class="bi bi-person-circle me-1"></i>{{ request.user.username }}</span>
-        <form method="post" action="{% url 'logout' %}" class="m-0">
-          {% csrf_token %}
-          <button class="btn btn-sm btn-outline-danger">Logout</button>
-        </form>
+  <header class="topnav d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-3">
+      <a class="brand" href="{% url 'dashboard' %}"><i class="bi bi-mortarboard-fill"></i> UniSphere</a>
+      <div class="dropdown">
+        <button class="btn menu-btn dropdown-toggle" type="button" data-bs-toggle="dropdown">Student Homepage</button>
+        <ul class="dropdown-menu">
+          <li><a class="dropdown-item" href="{% url 'dashboard' %}"><i class="bi bi-house"></i>Home</a></li>
+          <li><a class="dropdown-item" href="{% url 'profile' %}"><i class="bi bi-person-vcard"></i>Profile</a></li>
+          <li><a class="dropdown-item" href="{% url 'enrollment' %}"><i class="bi bi-journal-plus"></i>Enrollment</a></li>
+          <li><a class="dropdown-item" href="{% url 'schedule' %}"><i class="bi bi-calendar-week"></i>Schedule</a></li>
+          <li><a class="dropdown-item" href="{% url 'attendance' %}"><i class="bi bi-check2-square"></i>Attendance</a></li>
+          <li><a class="dropdown-item" href="{% url 'assignments' %}"><i class="bi bi-file-earmark-text"></i>Assignments</a></li>
+          <li><a class="dropdown-item" href="{% url 'exams' %}"><i class="bi bi-pencil-square"></i>Exams</a></li>
+          <li><a class="dropdown-item" href="{% url 'results' %}"><i class="bi bi-bar-chart-line"></i>Results</a></li>
+          <li><a class="dropdown-item" href="{% url 'obe' %}"><i class="bi bi-bullseye"></i>OBE</a></li>
+          <li><a class="dropdown-item" href="{% url 'finance' %}"><i class="bi bi-cash-coin"></i>Finance / Fee</a></li>
+          <li><a class="dropdown-item" href="{% url 'scholarships' %}"><i class="bi bi-award"></i>Scholarships</a></li>
+          <li><a class="dropdown-item" href="{% url 'requests' %}"><i class="bi bi-envelope-paper"></i>Requests</a></li>
+          <li><a class="dropdown-item" href="{% url 'internships' %}"><i class="bi bi-briefcase"></i>Internship</a></li>
+          <li><a class="dropdown-item" href="{% url 'fyp' %}"><i class="bi bi-mortarboard"></i>FYP</a></li>
+          <li><a class="dropdown-item" href="{% url 'campus_life' %}"><i class="bi bi-people"></i>Campus Life</a></li>
+          <li><a class="dropdown-item" href="{% url 'evoting' %}"><i class="bi bi-check2-all"></i>E-Voting</a></li>
+          <li><a class="dropdown-item" href="{% url 'announcements' %}"><i class="bi bi-megaphone"></i>Announcements</a></li>
+        </ul>
       </div>
+    </div>
+
+    <div class="d-flex align-items-center gap-3">
+      <a href="{% url 'profile' %}" class="text-decoration-none text-dark">
+        <i class="bi bi-person-circle me-1"></i>{{ request.user.username }}
+      </a>
+      <form method="post" action="{% url 'logout' %}" class="m-0">
+        {% csrf_token %}
+        <button class="btn btn-sm btn-outline-danger">Logout</button>
+      </form>
+    </div>
+  </header>
+
+  <main class="page-wrap">
+    <div class="d-flex align-items-center gap-2 mb-3">
+      {% if request.resolver_match.url_name != 'dashboard' %}
+        <a href="{% url 'dashboard' %}" class="btn btn-sm btn-outline-dark"><i class="bi bi-house"></i> Home</a>
+      {% endif %}
+      <h5 class="mb-0">{% block heading %}Student Homepage{% endblock %}</h5>
     </div>
 
     {% block content %}{% endblock %}
