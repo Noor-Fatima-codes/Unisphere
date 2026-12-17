@@ -6,6 +6,7 @@ from django.conf import settings
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.models import User
 from django.core.mail import send_mail
+from django.db.models import Q
 
 from django.urls import reverse
 from .models import Address, EmailContact, PhoneContact, EmergencyContact
@@ -18,7 +19,9 @@ from .models import (
     Student, Course, Enrollment, Attendance, Fee, Result,
     Assignment, Submission, ClassSession, Announcement, Exam,
     Scholarship, ScholarshipApplication, ServiceRequest, Internship, InternshipApplication, Society, SocietyMembership, CampusEvent, EventRegistration, Election,
-    Candidate, Vote, FYPProject, FYPMilestone, CLO, CLOScore, Refund
+    Candidate, Vote, FYPProject, FYPMilestone, CLO, CLOScore, Refund,
+    TeachingEvaluation, Survey, SurveyQuestion, SurveyResponse, SurveyAnswer,
+    ScheduleImage
 )
 
 
@@ -85,52 +88,96 @@ def attendance(request):
 
     return render(request, 'attendance.html', {'student': student, 'rows': rows})
 
+CREDIT_LIMIT = 18
+
+
+def _course_status(student):
+    enrollments = Enrollment.objects.filter(student=student).order_by('id')
+    results = {r.enrollment_id: r for r in Result.objects.filter(enrollment__in=enrollments)}
+    status = {}
+    for e in enrollments:
+        r = results.get(e.id)
+        if r:
+            status[e.course_id] = ('failed', r.grade) if r.grade == 'F' else ('passed', r.grade)
+        elif e.active:
+            status[e.course_id] = ('current', None)
+    return status
+
 
 @login_required
 def enrollment(request):
     student = Student.objects.filter(user=request.user).first()
-    if not student:
-        return render(request, 'enrollment.html', {'student': None})
+    tab = request.GET.get('tab', 'search')
 
-    if request.method == 'POST':
-        course = get_object_or_404(Course, id=request.POST.get('course_id'))
+    if request.method == 'POST' and student:
         action = request.POST.get('action')
+        status = _course_status(student)
 
         if action == 'enroll':
-            _, created = Enrollment.objects.get_or_create(
-                student=student,
-                course=course,
-                defaults={'semester': student.semester},
-            )
-            if created:
-                messages.success(request, f"You have enrolled in {course.code}.")
+            tab = 'search'
+            course = Course.objects.filter(id=request.POST.get('course_id')).first()
+            current = Enrollment.objects.filter(student=student, active=True).select_related('course')
+            if not course:
+                messages.error(request, 'Course not found.')
             else:
-                messages.info(request, f"You are already enrolled in {course.code}.")
+                state = status.get(course.id, (None, None))[0]
+                used = sum(e.course.credit_hours for e in current if e.course_id != course.id)
+                if state in ('current', 'passed'):
+                    messages.error(request, 'You cannot enroll in this course again.')
+                elif used + course.credit_hours > CREDIT_LIMIT:
+                    messages.error(request, f'Credit hour limit ({CREDIT_LIMIT}) exceeded.')
+                else:
+                    Enrollment.objects.filter(student=student, course=course).update(active=False)
+                    Enrollment.objects.create(student=student, course=course, semester=student.semester)
+                    if state == 'failed':
+                        messages.success(request, f'You have enrolled to retake {course.code}.')
+                    else:
+                        messages.success(request, f'You have enrolled in {course.code}.')
+
         elif action == 'drop':
-            Enrollment.objects.filter(student=student, course=course).delete()
-            messages.warning(request, f"You have dropped {course.code}.")
+            tab = 'drop'
+            e = Enrollment.objects.filter(id=request.POST.get('enrollment_id'),
+                                          student=student, active=True).first()
+            if e and not Result.objects.filter(enrollment=e).exists():
+                code = e.course.code
+                e.delete()
+                messages.success(request, f'{code} has been dropped.')
+            else:
+                messages.error(request, 'This class cannot be dropped.')
 
-        return redirect('enrollment')
+        return redirect(f"{request.path}?tab={tab}")
 
-    enrolled_ids = set(
-        Enrollment.objects.filter(student=student).values_list('course_id', flat=True)
-    )
-    rows = []
-    total_credits = 0
-    for course in Course.objects.all().order_by('code'):
-        is_enrolled = course.id in enrolled_ids
-        if is_enrolled:
-            total_credits += course.credit_hours
-        rows.append({'course': course, 'enrolled': is_enrolled})
+    context = {'student': student, 'tab': tab, 'limit': CREDIT_LIMIT}
+    if student:
+        status = _course_status(student)
+        current = list(Enrollment.objects.filter(student=student, active=True).select_related('course'))
+        used = sum(e.course.credit_hours for e in current)
 
-    context = {
-        'student': student,
-        'rows': rows,
-        'enrolled_count': len(enrolled_ids),
-        'total_credits': total_credits,
-    }
+        q = request.GET.get('q', '').strip()
+        courses = Course.objects.all()
+        if q:
+            courses = courses.filter(Q(code__icontains=q) | Q(name__icontains=q))
+
+        roadmap = {}
+        for c in Course.objects.order_by('semester', 'code'):
+            st, grade = status.get(c.id, (None, None))
+            roadmap.setdefault(c.semester, []).append({'course': c, 'state': st, 'grade': grade})
+
+        context.update({
+            'q': q,
+            'search_rows': [{'course': c, 'state': status.get(c.id, (None, None))[0]}
+                            for c in courses.order_by('semester', 'code')],
+            'roadmap': sorted(roadmap.items()),
+            'current': [{'e': e, 'grade': status.get(e.course_id, (None, None))[1],
+                         'state': status.get(e.course_id, (None, None))[0]} for e in current],
+            'used': used,
+            'remaining': CREDIT_LIMIT - used,
+            'sessions': ClassSession.objects.filter(
+                course_id__in=[e.course_id for e in current]
+            ).select_related('course').order_by('course__code', 'start_time'),
+            'images': ScheduleImage.objects.all(),
+        })
     return render(request, 'enrollment.html', context)
-
 
 @login_required
 def finance(request):
@@ -840,3 +887,88 @@ def verify_otp(request):
         messages.error(request, "Incorrect code. Please try again.")
 
     return render(request, 'verify_otp.html')
+
+
+def _rating(value):
+    try:
+        v = int(value)
+    except (TypeError, ValueError):
+        return None
+    return v if 1 <= v <= 5 else None
+
+
+@login_required
+def survey(request):
+    student = Student.objects.filter(user=request.user).first()
+    tab = request.GET.get('tab', '')
+    today = timezone.localdate()
+
+    if request.method == 'POST' and student:
+        action = request.POST.get('action')
+
+        if action == 'teaching':
+            tab = 'teaching'
+            enrollment = Enrollment.objects.filter(
+                id=request.POST.get('enrollment_id'), student=student).first()
+            scores = [_rating(request.POST.get(k)) for k in ('content', 'delivery', 'punctuality', 'support')]
+            if not enrollment:
+                messages.error(request, 'Course not found.')
+            elif None in scores:
+                messages.error(request, 'Please rate every item.')
+            elif TeachingEvaluation.objects.filter(enrollment=enrollment).exists():
+                messages.error(request, 'You have already evaluated this course.')
+            else:
+                TeachingEvaluation.objects.create(
+                    enrollment=enrollment, content=scores[0], delivery=scores[1],
+                    punctuality=scores[2], support=scores[3],
+                    comments=request.POST.get('comments', '').strip())
+                messages.success(request, 'Thank you. Your evaluation has been submitted.')
+
+        elif action == 'survey':
+            tab = 'general'
+            sv = Survey.objects.filter(id=request.POST.get('survey_id'), active=True,
+                                       deadline__gte=today).first()
+            if not sv:
+                messages.error(request, 'This survey is not available.')
+            elif SurveyResponse.objects.filter(survey=sv, student=student).exists():
+                messages.error(request, 'You have already completed this survey.')
+            else:
+                questions = list(sv.questions.all())
+                ratings = {q: _rating(request.POST.get(f'q{q.id}')) for q in questions}
+                if not questions or None in ratings.values():
+                    messages.error(request, 'Please answer every question.')
+                else:
+                    resp = SurveyResponse.objects.create(
+                        survey=sv, student=student,
+                        comments=request.POST.get('comments', '').strip())
+                    SurveyAnswer.objects.bulk_create(
+                        [SurveyAnswer(response=resp, question=q, rating=r) for q, r in ratings.items()])
+                    messages.success(request, 'Thank you. Your response has been submitted.')
+
+        return redirect(f"{reverse('survey')}?tab={tab}")
+
+    context = {
+        'student': student, 'tab': tab,
+        'criteria': [
+            ('content', 'The course content is well organised'),
+            ('delivery', 'The teacher explains concepts clearly'),
+            ('punctuality', 'The teacher is punctual and regular'),
+            ('support', 'The teacher is helpful and approachable'),
+        ],
+    }
+    if student:
+        enrollments = list(Enrollment.objects.filter(student=student).select_related('course'))
+        evals = {e.enrollment_id: e for e in TeachingEvaluation.objects.filter(enrollment__in=enrollments)}
+        teachers = {}
+        for s in ClassSession.objects.filter(course_id__in=[e.course_id for e in enrollments]):
+            if s.teacher:
+                teachers.setdefault(s.course_id, s.teacher)
+        responded = set(SurveyResponse.objects.filter(student=student).values_list('survey_id', flat=True))
+        context['teaching_rows'] = [
+            {'enrollment': e, 'evaluation': evals.get(e.id), 'teacher': teachers.get(e.course_id)}
+            for e in enrollments]
+        context['survey_rows'] = [
+            {'survey': s, 'done': s.id in responded, 'open': s.deadline >= today,
+             'questions': list(s.questions.all())}
+            for s in Survey.objects.filter(active=True)]
+    return render(request, 'survey.html', context)

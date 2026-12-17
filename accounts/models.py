@@ -19,6 +19,7 @@ class Course(models.Model):
     code = models.CharField(max_length=15, unique=True)
     name = models.CharField(max_length=150)
     credit_hours = models.PositiveSmallIntegerField(default=3)
+    semester = models.PositiveSmallIntegerField(default=1)
 
     def __str__(self):
         return f"{self.code} - {self.name}"
@@ -28,9 +29,7 @@ class Enrollment(models.Model):
     student = models.ForeignKey(Student, on_delete=models.CASCADE)
     course = models.ForeignKey(Course, on_delete=models.CASCADE)
     semester = models.PositiveSmallIntegerField(default=1)
-
-    class Meta:
-        unique_together = ('student', 'course')
+    active = models.BooleanField(default=True)
 
     def __str__(self):
         return f"{self.student.reg_no} -> {self.course.code}"
@@ -489,3 +488,73 @@ class Refund(models.Model):
 
     def __str__(self):
         return f"{self.student.reg_no} | {self.fee.title} | {self.status}"
+
+class TeachingEvaluation(models.Model):
+    enrollment = models.OneToOneField(Enrollment, on_delete=models.CASCADE)
+    content = models.PositiveSmallIntegerField()
+    delivery = models.PositiveSmallIntegerField()
+    punctuality = models.PositiveSmallIntegerField()
+    support = models.PositiveSmallIntegerField()
+    comments = models.TextField(blank=True)
+    submitted_on = models.DateField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.enrollment} | evaluation"
+
+
+class Survey(models.Model):
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    deadline = models.DateField()
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['deadline']
+
+    def __str__(self):
+        return self.title
+
+
+class SurveyQuestion(models.Model):
+    survey = models.ForeignKey(Survey, on_delete=models.CASCADE, related_name='questions')
+    text = models.CharField(max_length=255)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['order', 'id']
+
+    def __str__(self):
+        return self.text
+
+
+class SurveyResponse(models.Model):
+    survey = models.ForeignKey(Survey, on_delete=models.CASCADE)
+    student = models.ForeignKey(Student, on_delete=models.CASCADE)
+    comments = models.TextField(blank=True)
+    submitted_on = models.DateField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('survey', 'student')
+
+    def __str__(self):
+        return f"{self.student.reg_no} -> {self.survey.title}"
+
+
+class SurveyAnswer(models.Model):
+    response = models.ForeignKey(SurveyResponse, on_delete=models.CASCADE, related_name='answers')
+    question = models.ForeignKey(SurveyQuestion, on_delete=models.CASCADE)
+    rating = models.PositiveSmallIntegerField()
+
+    def __str__(self):
+        return f"{self.question} = {self.rating}"
+
+class ScheduleImage(models.Model):
+    title = models.CharField(max_length=150)
+    image = models.ImageField(upload_to='schedules/')
+    uploaded_on = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-uploaded_on']
+
+    def __str__(self):
+        return self.title

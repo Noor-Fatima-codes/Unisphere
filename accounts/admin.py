@@ -9,7 +9,8 @@ from .models import (
     FYPProject, FYPMilestone,
     CLO, CLOScore, Address, 
     EmailContact, PhoneContact, EmergencyContact,
-    Refund
+    Refund, TeachingEvaluation, Survey, SurveyQuestion, 
+    SurveyResponse, SurveyAnswer, ScheduleImage
 )
 
 admin.site.register(Student)
@@ -44,3 +45,17 @@ admin.site.register(EmailContact)
 admin.site.register(PhoneContact)
 admin.site.register(EmergencyContact)
 admin.site.register(Refund)
+class SurveyQuestionInline(admin.TabularInline):
+    model = SurveyQuestion
+    extra = 3
+
+
+class SurveyAdmin(admin.ModelAdmin):
+    inlines = [SurveyQuestionInline]
+
+
+admin.site.register(Survey, SurveyAdmin)
+admin.site.register(TeachingEvaluation)
+admin.site.register(SurveyResponse)
+admin.site.register(SurveyAnswer)
+admin.site.register(ScheduleImage)
