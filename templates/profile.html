@@ -1,70 +1,234 @@
 {% extends 'base.html' %}
 
-{% block title %}Profile | UniSphere{% endblock %}
-{% block heading %}Profile{% endblock %}
+{% block title %}Personal Information | UniSphere{% endblock %}
+{% block heading %}Personal Information{% endblock %}
 
 {% block content %}
+{% if student %}
+<style>
+  .pi-menu a { display:block; padding:.85rem 1rem; border-bottom:1px solid #e5e5e5; color:#212529; text-decoration:none; }
+  .pi-menu a:hover { background:#f5f5f5; }
+  .pi-menu a.active { background:#f8e3c8; font-weight:700; border-left:4px solid #c2873a; }
+  .pi-sub { color:#9a4f1c; font-weight:700; font-size:1.05rem; margin:1.25rem 0 .5rem; }
+  .pi-table th { background:#f7f7f7; }
+  .plus-btn { width:38px; height:38px; font-size:1.3rem; line-height:1; padding:0; }
+</style>
 
-{% if messages %}
-  {% for message in messages %}
-    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
-      {{ message }}
-      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-  {% endfor %}
-{% endif %}
-
-<div class="row g-3">
-  <div class="col-lg-5">
-    <div class="card stat-card"><div class="card-body">
-      <h6 class="mb-3">Student Information</h6>
-      {% if student %}
-      <table class="table table-borderless mb-0">
-        <tr><th class="text-muted fw-normal">Name</th><td>{{ request.user.get_full_name|default:request.user.username }}</td></tr>
-        <tr><th class="text-muted fw-normal">Registration No.</th><td>{{ student.reg_no }}</td></tr>
-        <tr><th class="text-muted fw-normal">Program</th><td>{{ student.program }}</td></tr>
-        <tr><th class="text-muted fw-normal">Semester</th><td>{{ student.semester }}</td></tr>
-        <tr><th class="text-muted fw-normal">CGPA</th><td>{{ student.cgpa }}</td></tr>
-        <tr><th class="text-muted fw-normal">Username</th><td>{{ request.user.username }}</td></tr>
-        <tr><th class="text-muted fw-normal">Email</th><td>{{ request.user.email|default:"-" }}</td></tr>
-      </table>
-      {% else %}
-        <p class="text-muted mb-0">No student profile is linked to this account.</p>
-      {% endif %}
-    </div></div>
-  </div>
-
-  <div class="col-lg-7">
-    <div class="card stat-card mb-3"><div class="card-body">
-      <h6 class="mb-3">Edit Details</h6>
-      <form method="post">
-        {% csrf_token %}
-        <div class="row g-3">
-          <div class="col-md-6">
-            <label class="form-label">First Name</label>
-            <input type="text" name="first_name" class="form-control" value="{{ request.user.first_name }}">
-          </div>
-          <div class="col-md-6">
-            <label class="form-label">Last Name</label>
-            <input type="text" name="last_name" class="form-control" value="{{ request.user.last_name }}">
-          </div>
-          <div class="col-12">
-            <label class="form-label">Email</label>
-            <input type="email" name="email" class="form-control" value="{{ request.user.email }}">
-          </div>
-        </div>
-        <button type="submit" class="btn btn-primary mt-3">Save Changes</button>
-      </form>
-    </div></div>
-
-    <div class="card stat-card"><div class="card-body d-flex justify-content-between align-items-center">
-      <div>
-        <h6 class="mb-1">Password</h6>
-        <small class="text-muted">Change your account password.</small>
-      </div>
-      <a href="{% url 'password_change' %}" class="btn btn-outline-primary">Change Password</a>
-    </div></div>
-  </div>
+<div class="id-strip mb-3">
+  <div class="avatar">{{ student.user.first_name|slice:":1"|default:student.user.username|slice:":1"|upper }}</div>
+  <div><small class="text-muted">ID</small><br><strong>{{ student.reg_no }}</strong></div>
 </div>
 
+<div class="row g-0 border bg-white">
+  <div class="col-md-3 border-end pi-menu">
+    <a href="?tab=overview" class="{% if tab == 'overview' %}active{% endif %}"><i class="bi bi-person me-2"></i>Overview</a>
+    <a href="?tab=addresses" class="{% if tab == 'addresses' %}active{% endif %}"><i class="bi bi-house me-2"></i>Addresses</a>
+    <a href="?tab=contact" class="{% if tab == 'contact' %}active{% endif %}"><i class="bi bi-telephone me-2"></i>Contact Details</a>
+    <a href="?tab=emergency" class="{% if tab == 'emergency' %}active{% endif %}"><i class="bi bi-exclamation-triangle me-2"></i>Emergency Contacts</a>
+    <a href="?tab=ethnicity" class="{% if tab == 'ethnicity' %}active{% endif %}"><i class="bi bi-globe me-2"></i>Ethnicity</a>
+  </div>
+
+  <div class="col-md-9 p-4">
+
+  {% if tab == 'addresses' %}
+    <h4 class="fw-bold mb-3">Addresses</h4>
+
+    {% for label, rows, atype in address_groups %}{% endfor %}
+
+    <div class="pi-sub">Home Address</div>
+    <table class="table pi-table align-middle border">
+      <thead><tr><th>Address</th><th>From</th><th></th></tr></thead>
+      <tbody>
+      {% for a in home_addresses %}
+        <tr>
+          <td>{{ a.line1 }}<br>{% if a.line2 %}{{ a.line2 }}<br>{% endif %}{{ a.city }}<br>{{ a.state }}<br>{{ a.postal_code }}</td>
+          <td>{% if a.current %}Current{% else %}Past{% endif %}</td>
+          <td class="text-end">
+            <form method="post">{% csrf_token %}
+              <input type="hidden" name="action" value="delete"><input type="hidden" name="kind" value="address">
+              <input type="hidden" name="id" value="{{ a.id }}"><input type="hidden" name="tab" value="addresses">
+              <button class="btn btn-sm btn-outline-danger">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="3" class="text-muted">No home address added.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+
+    <div class="pi-sub">Mailing Address</div>
+    <table class="table pi-table align-middle border">
+      <thead><tr><th>Address</th><th>From</th><th></th></tr></thead>
+      <tbody>
+      {% for a in mailing_addresses %}
+        <tr>
+          <td>{{ a.line1 }}<br>{% if a.line2 %}{{ a.line2 }}<br>{% endif %}{{ a.city }}<br>{{ a.state }}<br>{{ a.postal_code }}</td>
+          <td>{% if a.current %}Current{% else %}Past{% endif %}</td>
+          <td class="text-end">
+            <form method="post">{% csrf_token %}
+              <input type="hidden" name="action" value="delete"><input type="hidden" name="kind" value="address">
+              <input type="hidden" name="id" value="{{ a.id }}"><input type="hidden" name="tab" value="addresses">
+              <button class="btn btn-sm btn-outline-danger">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="3" class="text-muted">No mailing address added.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+
+    <button class="btn btn-outline-dark plus-btn" data-bs-toggle="collapse" data-bs-target="#addAddress">+</button>
+    <span class="ms-2 text-muted">Add address</span>
+    <div class="collapse mt-3" id="addAddress">
+      <form method="post" class="row g-2 border p-3 bg-light">{% csrf_token %}
+        <input type="hidden" name="action" value="add_address"><input type="hidden" name="tab" value="addresses">
+        <div class="col-md-4">
+          <label class="form-label">Type</label>
+          <select name="address_type" class="form-select"><option value="home">Home Address</option><option value="mailing">Mailing Address</option></select>
+        </div>
+        <div class="col-md-8"><label class="form-label">Address Line 1</label><input name="line1" class="form-control" required></div>
+        <div class="col-md-8"><label class="form-label">Address Line 2</label><input name="line2" class="form-control"></div>
+        <div class="col-md-4"><label class="form-label">City</label><input name="city" class="form-control" required></div>
+        <div class="col-md-6"><label class="form-label">State / Province</label><input name="state" class="form-control"></div>
+        <div class="col-md-6"><label class="form-label">Postal Code</label><input name="postal_code" class="form-control"></div>
+        <div class="col-12"><button class="btn btn-dark">Save Address</button></div>
+      </form>
+    </div>
+
+  {% elif tab == 'contact' %}
+    <h4 class="fw-bold mb-3">Contact Details</h4>
+
+    <div class="pi-sub">Email</div>
+    <table class="table pi-table align-middle border">
+      <thead><tr><th>Email</th><th>Type</th><th>Preferred</th><th></th></tr></thead>
+      <tbody>
+      {% for e in emails %}
+        <tr>
+          <td>{{ e.email }}</td><td>{{ e.get_email_type_display }}</td>
+          <td>{% if e.preferred %}<i class="bi bi-check-lg"></i>{% endif %}</td>
+          <td class="text-end">
+            <form method="post">{% csrf_token %}
+              <input type="hidden" name="action" value="delete"><input type="hidden" name="kind" value="email">
+              <input type="hidden" name="id" value="{{ e.id }}"><input type="hidden" name="tab" value="contact">
+              <button class="btn btn-sm btn-outline-danger">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="4" class="text-muted">No email added.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    <button class="btn btn-outline-dark plus-btn" data-bs-toggle="collapse" data-bs-target="#addEmail">+</button>
+    <span class="ms-2 text-muted">Add email</span>
+    <div class="collapse mt-3" id="addEmail">
+      <form method="post" class="row g-2 border p-3 bg-light">{% csrf_token %}
+        <input type="hidden" name="action" value="add_email"><input type="hidden" name="tab" value="contact">
+        <div class="col-md-6"><label class="form-label">Email</label><input type="email" name="email" class="form-control" required></div>
+        <div class="col-md-3"><label class="form-label">Type</label>
+          <select name="email_type" class="form-select"><option value="campus">Campus</option><option value="home">Home</option></select></div>
+        <div class="col-md-3 d-flex align-items-end"><div class="form-check"><input type="checkbox" name="preferred" class="form-check-input" id="pe"><label class="form-check-label" for="pe">Preferred</label></div></div>
+        <div class="col-12"><button class="btn btn-dark">Save Email</button></div>
+      </form>
+    </div>
+
+    <div class="pi-sub mt-4">Phone</div>
+    <table class="table pi-table align-middle border">
+      <thead><tr><th>Phone</th><th>Type</th><th>Preferred</th><th></th></tr></thead>
+      <tbody>
+      {% for p in phones %}
+        <tr>
+          <td>{{ p.number }}</td><td>{{ p.get_phone_type_display }}</td>
+          <td>{% if p.preferred %}<i class="bi bi-check-lg"></i>{% endif %}</td>
+          <td class="text-end">
+            <form method="post">{% csrf_token %}
+              <input type="hidden" name="action" value="delete"><input type="hidden" name="kind" value="phone">
+              <input type="hidden" name="id" value="{{ p.id }}"><input type="hidden" name="tab" value="contact">
+              <button class="btn btn-sm btn-outline-danger">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="4" class="text-muted">No phone number added.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    <button class="btn btn-outline-dark plus-btn" data-bs-toggle="collapse" data-bs-target="#addPhone">+</button>
+    <span class="ms-2 text-muted">Add phone</span>
+    <div class="collapse mt-3" id="addPhone">
+      <form method="post" class="row g-2 border p-3 bg-light">{% csrf_token %}
+        <input type="hidden" name="action" value="add_phone"><input type="hidden" name="tab" value="contact">
+        <div class="col-md-6"><label class="form-label">Phone Number</label><input name="number" class="form-control" required></div>
+        <div class="col-md-3"><label class="form-label">Type</label>
+          <select name="phone_type" class="form-select"><option value="mobile">Mobile</option><option value="home">Home</option></select></div>
+        <div class="col-md-3 d-flex align-items-end"><div class="form-check"><input type="checkbox" name="preferred" class="form-check-input" id="pp"><label class="form-check-label" for="pp">Preferred</label></div></div>
+        <div class="col-12"><button class="btn btn-dark">Save Phone</button></div>
+      </form>
+    </div>
+
+  {% elif tab == 'emergency' %}
+    <h4 class="fw-bold mb-3">Emergency Contacts</h4>
+    <table class="table pi-table align-middle border">
+      <thead><tr><th>Contact</th><th>Relationship</th><th>Phone</th><th>Preferred</th><th></th></tr></thead>
+      <tbody>
+      {% for c in emergency_contacts %}
+        <tr>
+          <td>{{ c.name }}</td><td>{{ c.relationship|default:"-" }}</td><td>{{ c.phone }}</td>
+          <td>{% if c.preferred %}<i class="bi bi-check-lg"></i>{% endif %}</td>
+          <td class="text-end">
+            <form method="post">{% csrf_token %}
+              <input type="hidden" name="action" value="delete"><input type="hidden" name="kind" value="emergency">
+              <input type="hidden" name="id" value="{{ c.id }}"><input type="hidden" name="tab" value="emergency">
+              <button class="btn btn-sm btn-outline-danger">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% empty %}<tr><td colspan="5" class="text-muted">No emergency contact added.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    <button class="btn btn-outline-dark plus-btn" data-bs-toggle="collapse" data-bs-target="#addEmg">+</button>
+    <span class="ms-2 text-muted">Add emergency contact</span>
+    <div class="collapse mt-3" id="addEmg">
+      <form method="post" class="row g-2 border p-3 bg-light">{% csrf_token %}
+        <input type="hidden" name="action" value="add_emergency"><input type="hidden" name="tab" value="emergency">
+        <div class="col-md-5"><label class="form-label">Full Name</label><input name="name" class="form-control" required></div>
+        <div class="col-md-3"><label class="form-label">Relationship</label><input name="relationship" class="form-control" placeholder="e.g. Father"></div>
+        <div class="col-md-4"><label class="form-label">Phone</label><input name="phone" class="form-control" required></div>
+        <div class="col-12"><div class="form-check"><input type="checkbox" name="preferred" class="form-check-input" id="pm"><label class="form-check-label" for="pm">Preferred contact</label></div></div>
+        <div class="col-12"><button class="btn btn-dark">Save Contact</button></div>
+      </form>
+    </div>
+
+  {% elif tab == 'ethnicity' %}
+    <h4 class="fw-bold mb-3">Ethnicity</h4>
+    <form method="post" class="row g-3" style="max-width:520px;">{% csrf_token %}
+      <input type="hidden" name="action" value="save_ethnicity"><input type="hidden" name="tab" value="ethnicity">
+      <div class="col-12"><label class="form-label">Nationality</label><input name="nationality" class="form-control" value="{{ student.nationality }}"></div>
+      <div class="col-12"><label class="form-label">Ethnicity</label><input name="ethnicity" class="form-control" value="{{ student.ethnicity }}"></div>
+      <div class="col-12"><button class="btn btn-dark">Save</button></div>
+    </form>
+
+  {% else %}
+    <h4 class="fw-bold mb-3">Overview</h4>
+    <div class="pi-sub">Student Information</div>
+    <table class="table pi-table border mb-4">
+      <tr><th style="width:30%">Name</th><td>{{ request.user.get_full_name|default:request.user.username }}</td></tr>
+      <tr><th>Registration No.</th><td>{{ student.reg_no }}</td></tr>
+      <tr><th>Program</th><td>{{ student.program }}</td></tr>
+      <tr><th>Semester</th><td>{{ student.semester }}</td></tr>
+      <tr><th>CGPA</th><td>{{ student.cgpa }}</td></tr>
+    </table>
+
+    <div class="pi-sub">Edit Details</div>
+    <form method="post" class="row g-3" style="max-width:520px;">{% csrf_token %}
+      <input type="hidden" name="action" value="save_details"><input type="hidden" name="tab" value="overview">
+      <div class="col-md-6"><label class="form-label">First Name</label><input name="first_name" class="form-control" value="{{ request.user.first_name }}"></div>
+      <div class="col-md-6"><label class="form-label">Last Name</label><input name="last_name" class="form-control" value="{{ request.user.last_name }}"></div>
+      <div class="col-12"><label class="form-label">Email</label><input type="email" name="email" class="form-control" value="{{ request.user.email }}"></div>
+      <div class="col-12"><button class="btn btn-dark">Save Changes</button></div>
+    </form>
+
+    <div class="pi-sub mt-4">Password</div>
+    <a href="{% url 'password_change' %}" class="btn btn-outline-dark">Change Password</a>
+  {% endif %}
+
+  </div>
+</div>
+{% else %}
+<div class="alert alert-warning">No student profile is linked to this account.</div>
+{% endif %}
 {% endblock %}

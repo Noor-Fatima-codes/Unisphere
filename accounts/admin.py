@@ -7,7 +7,9 @@ from .models import (
     Society, SocietyMembership, CampusEvent, EventRegistration,
     Election, Candidate, Vote,
     FYPProject, FYPMilestone,
-    CLO, CLOScore,
+    CLO, CLOScore, Address, 
+    EmailContact, PhoneContact, EmergencyContact,
+    Refund
 )
 
 admin.site.register(Student)
@@ -37,3 +39,8 @@ admin.site.register(FYPProject)
 admin.site.register(FYPMilestone)
 admin.site.register(CLO)
 admin.site.register(CLOScore)
+admin.site.register(Address)
+admin.site.register(EmailContact)
+admin.site.register(PhoneContact)
+admin.site.register(EmergencyContact)
+admin.site.register(Refund)

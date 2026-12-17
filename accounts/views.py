@@ -7,6 +7,9 @@ from django.contrib.auth import authenticate, login
 from django.contrib.auth.models import User
 from django.core.mail import send_mail
 
+from django.urls import reverse
+from .models import Address, EmailContact, PhoneContact, EmergencyContact
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -15,7 +18,7 @@ from .models import (
     Student, Course, Enrollment, Attendance, Fee, Result,
     Assignment, Submission, ClassSession, Announcement, Exam,
     Scholarship, ScholarshipApplication, ServiceRequest, Internship, InternshipApplication, Society, SocietyMembership, CampusEvent, EventRegistration, Election,
-    Candidate, Vote, FYPProject, FYPMilestone, CLO, CLOScore,
+    Candidate, Vote, FYPProject, FYPMilestone, CLO, CLOScore, Refund
 )
 
 
@@ -132,40 +135,77 @@ def enrollment(request):
 @login_required
 def finance(request):
     student = Student.objects.filter(user=request.user).first()
-    if not student:
-        return render(request, 'finance.html', {'student': None})
+    tab = request.GET.get('tab', 'summary')
 
-    if request.method == 'POST':
-        fee = get_object_or_404(Fee, id=request.POST.get('fee_id'), student=student)
-        method = request.POST.get('method')
+    if request.method == 'POST' and student:
+        action = request.POST.get('action')
 
-        if fee.paid:
-            messages.info(request, "This fee is already paid.")
-        elif method not in dict(Fee.METHOD_CHOICES):
-            messages.error(request, "Please select a valid payment method.")
-        else:
-            fee.paid = True
-            fee.paid_on = timezone.localdate()
-            fee.method = method
-            fee.transaction_id = 'TXN-' + uuid.uuid4().hex[:10].upper()
-            fee.save()
-            messages.success(request, f"Payment successful. Transaction ID: {fee.transaction_id}")
+        if action == 'pay':
+            tab = 'pay'
+            fee = Fee.objects.filter(id=request.POST.get('fee_id'), student=student, paid=False).first()
+            method = request.POST.get('method')
+            if fee and method in dict(Fee.METHOD_CHOICES):
+                fee.paid = True
+                fee.paid_on = timezone.localdate()
+                fee.method = method
+                fee.transaction_id = 'TXN' + uuid.uuid4().hex[:10].upper()
+                fee.save()
+                messages.success(request, f"Payment received. Transaction ID: {fee.transaction_id}")
+            else:
+                messages.error(request, 'Please select a valid payment method.')
 
-        return redirect('finance')
+        elif action == 'refund':
+            tab = 'refunds'
+            fee = Fee.objects.filter(id=request.POST.get('fee_id'), student=student, paid=True).first()
+            reason = request.POST.get('reason', '').strip()
+            already = fee and Refund.objects.filter(fee=fee).exclude(status='rejected').exists()
+            if fee and reason and not already:
+                Refund.objects.create(student=student, fee=fee, reason=reason)
+                messages.success(request, 'Refund request submitted.')
+            elif already:
+                messages.error(request, 'A refund request already exists for this payment.')
+            else:
+                messages.error(request, 'Please choose a payment and give a reason.')
 
-    fees = Fee.objects.filter(student=student).order_by('paid', 'due_date')
-    total_due = sum(f.amount for f in fees if not f.paid)
-    total_paid = sum(f.amount for f in fees if f.paid)
+        return redirect(f"{reverse('finance')}?tab={tab}")
 
-    context = {
-        'student': student,
-        'fees': fees,
-        'total_due': total_due,
-        'total_paid': total_paid,
-        'methods': Fee.METHOD_CHOICES,
-        'today': timezone.localdate(),
-    }
+    context = {'student': student, 'tab': tab}
+    if student:
+        today = timezone.localdate()
+        fees = list(Fee.objects.filter(student=student).order_by('due_date'))
+        unpaid = [{'fee': f, 'overdue': f.due_date < today} for f in fees if not f.paid]
+        paid = [f for f in fees if f.paid]
+
+        events = []
+        for f in fees:
+            events.append({'date': f.due_date, 'order': 0, 'desc': f.title, 'kind': 'Charge',
+                           'debit': f.amount, 'credit': None})
+            if f.paid:
+                events.append({'date': f.paid_on or f.due_date, 'order': 1,
+                               'desc': f"Payment: {f.title} ({f.get_method_display()})",
+                               'kind': 'Payment', 'debit': None, 'credit': f.amount,
+                               'ref': f.transaction_id})
+        events.sort(key=lambda e: (e['date'], e['order']))
+        balance = 0
+        for e in events:
+            balance += (e['debit'] or 0) - (e['credit'] or 0)
+            e['balance'] = balance
+
+        refunds = Refund.objects.filter(student=student).select_related('fee').order_by('-requested_on')
+        blocked = set(refunds.exclude(status='rejected').values_list('fee_id', flat=True))
+        context.update({
+            'unpaid': unpaid,
+            'paid': paid,
+            'total_due': sum(f.amount for f in fees if not f.paid),
+            'total_paid': sum(f.amount for f in paid),
+            'methods': Fee.METHOD_CHOICES,
+            'events': events,
+            'refunds': refunds,
+            'refundable': [f for f in paid if f.id not in blocked],
+            'today': today,
+        })
     return render(request, 'finance.html', context)
+
 
 @login_required
 def results(request):
@@ -257,20 +297,98 @@ def assignments(request):
 @login_required
 def profile(request):
     student = Student.objects.filter(user=request.user).first()
+    tab = request.GET.get('tab', 'overview')
 
     if request.method == 'POST':
+        action = request.POST.get('action')
+        tab = request.POST.get('tab', 'overview')
+        post = request.POST
         user = request.user
-        user.first_name = request.POST.get('first_name', '').strip()
-        user.last_name = request.POST.get('last_name', '').strip()
-        user.email = request.POST.get('email', '').strip()
-        user.save()
-        messages.success(request, "Your profile has been updated.")
-        return redirect('profile')
 
-    if request.GET.get('password') == 'changed':
-        messages.success(request, "Your password was changed successfully.")
+        if action == 'save_details':
+            user.first_name = post.get('first_name', '').strip()
+            user.last_name = post.get('last_name', '').strip()
+            user.email = post.get('email', '').strip()
+            user.save()
+            messages.success(request, 'Your details have been updated.')
 
-    return render(request, 'profile.html', {'student': student})
+        elif student:
+            pref = post.get('preferred') == 'on'
+
+            if action == 'add_address':
+                if post.get('line1', '').strip() and post.get('city', '').strip():
+                    Address.objects.create(
+                        student=student,
+                        address_type=post.get('address_type', 'home'),
+                        line1=post['line1'].strip(),
+                        line2=post.get('line2', '').strip(),
+                        city=post['city'].strip(),
+                        state=post.get('state', '').strip(),
+                        postal_code=post.get('postal_code', '').strip(),
+                    )
+                    messages.success(request, 'Address added.')
+                else:
+                    messages.error(request, 'Address line 1 and city are required.')
+
+            elif action == 'add_email':
+                if post.get('email', '').strip():
+                    if pref:
+                        EmailContact.objects.filter(student=student).update(preferred=False)
+                    EmailContact.objects.create(
+                        student=student, email=post['email'].strip(),
+                        email_type=post.get('email_type', 'home'), preferred=pref)
+                    messages.success(request, 'Email added.')
+                else:
+                    messages.error(request, 'Please enter an email address.')
+
+            elif action == 'add_phone':
+                if post.get('number', '').strip():
+                    if pref:
+                        PhoneContact.objects.filter(student=student).update(preferred=False)
+                    PhoneContact.objects.create(
+                        student=student, number=post['number'].strip(),
+                        phone_type=post.get('phone_type', 'mobile'), preferred=pref)
+                    messages.success(request, 'Phone number added.')
+                else:
+                    messages.error(request, 'Please enter a phone number.')
+
+            elif action == 'add_emergency':
+                if post.get('name', '').strip() and post.get('phone', '').strip():
+                    if pref:
+                        EmergencyContact.objects.filter(student=student).update(preferred=False)
+                    EmergencyContact.objects.create(
+                        student=student, name=post['name'].strip(),
+                        relationship=post.get('relationship', '').strip(),
+                        phone=post['phone'].strip(), preferred=pref)
+                    messages.success(request, 'Emergency contact added.')
+                else:
+                    messages.error(request, 'Name and phone are required.')
+
+            elif action == 'save_ethnicity':
+                student.nationality = post.get('nationality', '').strip()
+                student.ethnicity = post.get('ethnicity', '').strip()
+                student.save()
+                messages.success(request, 'Information saved.')
+
+            elif action == 'delete':
+                model = {'address': Address, 'email': EmailContact,
+                         'phone': PhoneContact, 'emergency': EmergencyContact}.get(post.get('kind'))
+                if model:
+                    model.objects.filter(id=post.get('id'), student=student).delete()
+                    messages.success(request, 'Entry removed.')
+
+        return redirect(f"{reverse('profile')}?tab={tab}")
+
+    context = {'student': student, 'tab': tab}
+    if student:
+        context.update({
+            'home_addresses': Address.objects.filter(student=student, address_type='home'),
+            'mailing_addresses': Address.objects.filter(student=student, address_type='mailing'),
+            'emails': EmailContact.objects.filter(student=student),
+            'phones': PhoneContact.objects.filter(student=student),
+            'emergency_contacts': EmergencyContact.objects.filter(student=student),
+        })
+    return render(request, 'profile.html', context)
 
 
 @login_required

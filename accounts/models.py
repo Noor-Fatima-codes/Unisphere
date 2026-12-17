@@ -8,6 +8,8 @@ class Student(models.Model):
     program = models.CharField(max_length=100, default='BS Artificial Intelligence')
     semester = models.PositiveSmallIntegerField(default=1)
     cgpa = models.DecimalField(max_digits=3, decimal_places=2, default=0)
+    nationality = models.CharField(max_length=60, blank=True)
+    ethnicity = models.CharField(max_length=60, blank=True)
 
     def __str__(self):
         return f"{self.user.get_full_name() or self.user.username} ({self.reg_no})"
@@ -423,3 +425,67 @@ class CLOScore(models.Model):
 
     def __str__(self):
         return f"{self.enrollment} | {self.clo.code} | {self.marks_obtained}/{self.total_marks}"
+
+class Address(models.Model):
+    TYPE_CHOICES = [('home', 'Home Address'), ('mailing', 'Mailing Address')]
+    student = models.ForeignKey(Student, on_delete=models.CASCADE)
+    address_type = models.CharField(max_length=10, choices=TYPE_CHOICES, default='home')
+    line1 = models.CharField(max_length=150)
+    line2 = models.CharField(max_length=150, blank=True)
+    city = models.CharField(max_length=80)
+    state = models.CharField(max_length=80, blank=True)
+    postal_code = models.CharField(max_length=15, blank=True)
+    current = models.BooleanField(default=True)
+
+    def __str__(self):
+        return f"{self.student.reg_no} | {self.address_type} | {self.city}"
+
+
+class EmailContact(models.Model):
+    TYPE_CHOICES = [('campus', 'Campus'), ('home', 'Home')]
+    student = models.ForeignKey(Student, on_delete=models.CASCADE)
+    email = models.EmailField()
+    email_type = models.CharField(max_length=10, choices=TYPE_CHOICES, default='home')
+    preferred = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"{self.student.reg_no} | {self.email}"
+
+
+class PhoneContact(models.Model):
+    TYPE_CHOICES = [('mobile', 'Mobile'), ('home', 'Home')]
+    student = models.ForeignKey(Student, on_delete=models.CASCADE)
+    number = models.CharField(max_length=25)
+    phone_type = models.CharField(max_length=10, choices=TYPE_CHOICES, default='mobile')
+    preferred = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"{self.student.reg_no} | {self.number}"
+
+
+class EmergencyContact(models.Model):
+    student = models.ForeignKey(Student, on_delete=models.CASCADE)
+    name = models.CharField(max_length=120)
+    relationship = models.CharField(max_length=50, blank=True)
+    phone = models.CharField(max_length=25)
+    preferred = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"{self.student.reg_no} | {self.name}"
+
+
+class Refund(models.Model):
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    ]
+    student = models.ForeignKey(Student, on_delete=models.CASCADE)
+    fee = models.ForeignKey(Fee, on_delete=models.CASCADE)
+    reason = models.TextField()
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
+    remarks = models.CharField(max_length=255, blank=True)
+    requested_on = models.DateField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.student.reg_no} | {self.fee.title} | {self.status}"
