@@ -1,21 +1,65 @@
 {% extends 'base.html' %}
 
-{% block title %}Exams | UniSphere{% endblock %}
-{% block heading %}Exam Schedule{% endblock %}
+{% block title %}Examinations | UniSphere{% endblock %}
+{% block heading %}Examinations{% endblock %}
 
 {% block content %}
-<div class="card stat-card"><div class="card-body">
-  {% if rows %}
-  <div class="table-responsive">
-    <table class="table align-middle mb-0">
-      <thead>
-        <tr>
-          <th>Course</th><th>Type</th><th>Date</th><th>Time</th>
-          <th>Room</th><th class="text-center">Marks</th><th>Status</th>
-        </tr>
-      </thead>
+{% if student %}
+<style>
+  .pi-menu a { display:block; padding:.85rem 1rem; border-bottom:1px solid #e5e5e5; color:#212529; text-decoration:none; }
+  .pi-menu a:hover { background:#f5f5f5; }
+  .pi-menu a.active { background:#f8e3c8; font-weight:700; border-left:4px solid #c2873a; }
+  .pi-sub { color:#9a4f1c; font-weight:700; font-size:1.05rem; margin:1.25rem 0 .5rem; border-bottom:1px solid #ddd; padding-bottom:.25rem; }
+  .pi-table th { background:#f7f7f7; }
+  @media print { .no-print, .pi-menu, nav, .topbar { display:none !important; } }
+</style>
+
+<div class="row g-0 border bg-white">
+  <div class="col-md-3 border-end pi-menu no-print">
+    <a href="?tab=timetable" class="{% if tab != 'slip' %}active{% endif %}"><i class="bi bi-calendar-event me-2"></i>My Exam Timetable</a>
+    <a href="?tab=slip" class="{% if tab == 'slip' %}active{% endif %}"><i class="bi bi-ticket-detailed me-2"></i>View Exam Slip</a>
+  </div>
+
+  <div class="col-md-9 p-4">
+
+  {% if tab == 'slip' %}
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h4 class="fw-bold mb-0">Exam Slip</h4>
+      <button class="btn btn-outline-dark btn-sm no-print" onclick="window.print()"><i class="bi bi-printer me-1"></i>Print</button>
+    </div>
+    <p class="mb-1">Student ID: <strong>{{ student.reg_no }}</strong></p>
+    <p class="mb-1">Name: <strong>{{ request.user.get_full_name|default:request.user.username }}</strong></p>
+    <p class="mb-3">Degree: {{ student.program }} | Semester {{ student.semester }}</p>
+    <table class="table pi-table align-middle border">
+      <thead><tr><th>Subject Code</th><th>Subject Description</th><th>Exam</th><th>Date</th><th>Time</th><th>Room</th></tr></thead>
       <tbody>
-        {% for r in rows %}
+      {% for r in rows %}
+        <tr>
+          <td>{{ r.exam.course.code }}</td><td>{{ r.exam.course.name }}</td>
+          <td>{{ r.exam.get_exam_type_display }}</td>
+          <td>{{ r.exam.date|date:"d M Y" }}</td>
+          <td>{{ r.exam.start_time|time:"h:i A" }}</td>
+          <td>{{ r.exam.room }}</td>
+        </tr>
+      {% empty %}<tr><td colspan="6" class="text-muted">No exams have been scheduled for you yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    <p class="small text-muted fst-italic mb-1">Date printed: {{ today|date:"d M Y" }}</p>
+    <p class="small text-muted">Note: Please bring this slip and your student ID card to the examination hall.</p>
+
+  {% else %}
+    <h4 class="fw-bold mb-3">My Exam Timetable</h4>
+    {% for img in images %}
+      <div class="mb-3">
+        <strong>{{ img.title }}</strong>
+        <a href="{{ img.image.url }}" target="_blank"><img src="{{ img.image.url }}" alt="{{ img.title }}" class="img-fluid border mt-2"></a>
+      </div>
+    {% endfor %}
+    <div class="pi-sub">My Exams</div>
+    <table class="table pi-table align-middle border">
+      <thead><tr><th>Course</th><th>Exam</th><th>Date</th><th>Time</th><th>Room</th><th class="text-center">Marks</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
         <tr>
           <td><strong>{{ r.exam.course.code }}</strong><br><small class="text-muted">{{ r.exam.course.name }}</small></td>
           <td>{{ r.exam.get_exam_type_display }}</td>
@@ -29,12 +73,14 @@
             {% else %}<span class="badge bg-primary">In {{ r.days_left }} day{{ r.days_left|pluralize }}</span>{% endif %}
           </td>
         </tr>
-        {% endfor %}
+      {% empty %}<tr><td colspan="7" class="text-muted">Your exam timetable is not viewable at this time. Please check the announcements from time to time.</td></tr>{% endfor %}
       </tbody>
     </table>
-  </div>
-  {% else %}
-    <p class="text-muted mb-0">No exams have been scheduled yet.</p>
   {% endif %}
-</div></div>
+
+  </div>
+</div>
+{% else %}
+<div class="alert alert-warning">No student profile is linked to this account.</div>
+{% endif %}
 {% endblock %}

@@ -1,60 +1,83 @@
 {% extends 'base.html' %}
 
-{% block title %}Schedule | UniSphere{% endblock %}
+{% block title %}Class Schedule | UniSphere{% endblock %}
 {% block heading %}Class Schedule{% endblock %}
 
 {% block content %}
+<style>
+  .pi-menu a { display:block; padding:.85rem 1rem; border-bottom:1px solid #e5e5e5; color:#212529; text-decoration:none; }
+  .pi-menu a:hover { background:#f5f5f5; }
+  .pi-menu a.active { background:#f8e3c8; font-weight:700; border-left:4px solid #c2873a; }
+  .pi-sub { color:#9a4f1c; font-weight:700; font-size:1.05rem; margin:1.25rem 0 .5rem; border-bottom:1px solid #ddd; padding-bottom:.25rem; }
+  .pi-table th { background:#f7f7f7; }
+</style>
 
-{% if student %}
-<div class="row g-3 mb-4">
-  <div class="col-md-6">
-    <div class="card stat-card"><div class="card-body">
-      <small class="text-muted">Classes per Week</small>
-      <h3 class="mb-0">{{ total_classes }}</h3>
-    </div></div>
+<div class="row g-0 border bg-white">
+  <div class="col-md-3 border-end pi-menu">
+    <a href="?tab=subject" class="{% if tab != 'mine' %}active{% endif %}"><i class="bi bi-table me-2"></i>Class Schedule by Subject</a>
+    <a href="?tab=mine" class="{% if tab == 'mine' %}active{% endif %}"><i class="bi bi-calendar3 me-2"></i>View My Classes/Schedule</a>
   </div>
-  <div class="col-md-6">
-    <div class="card stat-card"><div class="card-body">
-      <small class="text-muted">Semester</small>
-      <h3 class="mb-0">{{ student.semester }}</h3>
-    </div></div>
+
+  <div class="col-md-9 p-4">
+
+  {% if tab == 'mine' %}
+    <h4 class="fw-bold mb-3">View My Classes/Schedule</h4>
+    {% if student %}
+      {% for img in images %}
+        <div class="mb-3">
+          <strong>{{ img.title }}</strong>
+          <a href="{{ img.image.url }}" target="_blank"><img src="{{ img.image.url }}" alt="{{ img.title }}" class="img-fluid border mt-2"></a>
+        </div>
+      {% endfor %}
+      <div class="pi-sub">My Classes</div>
+      <table class="table pi-table align-middle border">
+        <thead><tr><th>Course</th><th>Faculty</th><th>Day</th><th>Start Time</th><th>End Time</th><th>Venue</th></tr></thead>
+        <tbody>
+        {% for s in my_sessions %}
+          <tr>
+            <td><strong>{{ s.course.code }}</strong><br><small class="text-muted">{{ s.course.name }}</small></td>
+            <td>{{ s.teacher|default:"-" }}</td>
+            <td>{{ s.get_day_display|default:s.day }}</td>
+            <td>{{ s.start_time|time:"h:i A" }}</td>
+            <td>{{ s.end_time|time:"h:i A" }}</td>
+            <td>{{ s.room }}</td>
+          </tr>
+        {% empty %}<tr><td colspan="6" class="text-muted">You are not registered in any classes at this time.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <div class="alert alert-warning">No student profile is linked to this account.</div>
+    {% endif %}
+
+  {% else %}
+    <h4 class="fw-bold mb-3">Class Schedule by Subject</h4>
+    <form method="get" class="d-flex gap-2 mb-3">
+      <input type="hidden" name="tab" value="subject">
+      <select name="course" class="form-select">
+        <option value="">All subjects</option>
+        {% for c in courses %}
+          <option value="{{ c.id }}" {% if selected == c.id|stringformat:"s" %}selected{% endif %}>{{ c.code }} - {{ c.name }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-dark">Search</button>
+    </form>
+    <table class="table pi-table align-middle border">
+      <thead><tr><th>Subject</th><th>Faculty</th><th>Day</th><th>Start Time</th><th>End Time</th><th>Venue</th></tr></thead>
+      <tbody>
+      {% for s in sessions %}
+        <tr>
+          <td><strong>{{ s.course.code }}</strong><br><small class="text-muted">{{ s.course.name }}</small></td>
+          <td>{{ s.teacher|default:"-" }}</td>
+          <td>{{ s.get_day_display|default:s.day }}</td>
+          <td>{{ s.start_time|time:"h:i A" }}</td>
+          <td>{{ s.end_time|time:"h:i A" }}</td>
+          <td>{{ s.room }}</td>
+        </tr>
+      {% empty %}<tr><td colspan="6" class="text-muted">No classes found.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
   </div>
 </div>
-
-<div class="row g-3">
-  {% for day in days %}
-  <div class="col-lg-4 col-md-6">
-    <div class="card stat-card h-100 {% if day.is_today %}border border-primary{% endif %}">
-      <div class="card-body">
-        <h6 class="mb-3">
-          {{ day.label }}
-          {% if day.is_today %}<span class="badge bg-primary ms-1">Today</span>{% endif %}
-        </h6>
-
-        {% if day.sessions %}
-          {% for s in day.sessions %}
-          <div class="mb-3 pb-3 {% if not forloop.last %}border-bottom{% endif %}">
-            <strong>{{ s.course.code }}</strong> - {{ s.course.name }}<br>
-            <small class="text-muted">
-              <i class="bi bi-clock me-1"></i>{{ s.start_time|time:"h:i A" }} - {{ s.end_time|time:"h:i A" }}
-            </small><br>
-            <small class="text-muted">
-              <i class="bi bi-geo-alt me-1"></i>{{ s.room }}
-              {% if s.teacher %} | <i class="bi bi-person me-1"></i>{{ s.teacher }}{% endif %}
-            </small>
-          </div>
-          {% endfor %}
-        {% else %}
-          <p class="text-muted mb-0">No classes.</p>
-        {% endif %}
-      </div>
-    </div>
-  </div>
-  {% endfor %}
-</div>
-
-{% else %}
-<div class="alert alert-warning">No student profile is linked to this account.</div>
-{% endif %}
-
 {% endblock %}

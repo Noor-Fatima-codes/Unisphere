@@ -40,6 +40,12 @@ class Attendance(models.Model):
     date = models.DateField()
     present = models.BooleanField(default=True)
 
+    COMPONENT_CHOICES = [
+        ('lecture', 'Lecture'),
+        ('lab', 'Lab'),
+    ]
+    component = models.CharField(max_length=10, choices=COMPONENT_CHOICES, default='lecture')
+
     def __str__(self):
         return f"{self.enrollment} | {self.date} | {'P' if self.present else 'A'}"
 
@@ -147,6 +153,11 @@ class ClassSession(models.Model):
     end_time = models.TimeField()
     room = models.CharField(max_length=50)
     teacher = models.CharField(max_length=100, blank=True)
+    COMPONENT_CHOICES = [
+        ('lecture', 'Lecture'),
+        ('lab', 'Lab'),
+    ]
+    component = models.CharField(max_length=10, choices=COMPONENT_CHOICES, default='lecture')
 
     class Meta:
         ordering = ['day', 'start_time']
@@ -558,3 +569,21 @@ class ScheduleImage(models.Model):
 
     def __str__(self):
         return self.title
+
+class LeaveDocument(models.Model):
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    ]
+    student = models.ForeignKey(Student, on_delete=models.CASCADE)
+    date_from = models.DateField()
+    date_to = models.DateField()
+    remarks = models.TextField(blank=True)
+    document = models.FileField(upload_to='leave_docs/')
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
+    admin_remarks = models.CharField(max_length=255, blank=True)
+    submitted_on = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.student.reg_no} | {self.date_from} to {self.date_to} | {self.status}"

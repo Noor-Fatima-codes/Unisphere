@@ -7,7 +7,7 @@ from django.contrib.auth import authenticate, login
 from django.contrib.auth.models import User
 from django.core.mail import send_mail
 from django.db.models import Q
-
+from django.utils.dateparse import parse_date
 from django.urls import reverse
 from .models import Address, EmailContact, PhoneContact, EmergencyContact
 
@@ -21,7 +21,7 @@ from .models import (
     Scholarship, ScholarshipApplication, ServiceRequest, Internship, InternshipApplication, Society, SocietyMembership, CampusEvent, EventRegistration, Election,
     Candidate, Vote, FYPProject, FYPMilestone, CLO, CLOScore, Refund,
     TeachingEvaluation, Survey, SurveyQuestion, SurveyResponse, SurveyAnswer,
-    ScheduleImage
+    ScheduleImage, LeaveDocument
 )
 
 
@@ -66,29 +66,56 @@ def dashboard(request):
     return render(request, 'dashboard.html', context)
 
 
+
 @login_required
 def attendance(request):
     student = Student.objects.filter(user=request.user).first()
-    rows = []
+    tab = request.GET.get('tab', 'percentage')
 
+    if request.method == 'POST' and student:
+        date_from = parse_date(request.POST.get('date_from', ''))
+        date_to = parse_date(request.POST.get('date_to', ''))
+        doc = request.FILES.get('document')
+        if not (date_from and date_to and doc):
+            messages.error(request, 'Please enter both dates and attach a file.')
+        elif date_to < date_from:
+            messages.error(request, 'The end date cannot be before the start date.')
+        elif not doc.name.lower().endswith(('.pdf', '.jpg', '.jpeg', '.png')):
+            messages.error(request, 'Only PDF, JPG or PNG files are allowed.')
+        elif doc.size > 5 * 1024 * 1024:
+            messages.error(request, 'The file must be smaller than 5 MB.')
+        else:
+            LeaveDocument.objects.create(
+                student=student, date_from=date_from, date_to=date_to,
+                remarks=request.POST.get('remarks', '').strip(), document=doc)
+            messages.success(request, 'Your document has been submitted.')
+        return redirect(f"{request.path}?tab=mc")
+
+    context = {'student': student, 'tab': tab, 'today': timezone.localdate()}
     if student:
-        enrollments = Enrollment.objects.filter(student=student).select_related('course')
-        for enrollment in enrollments:
-            records = Attendance.objects.filter(enrollment=enrollment)
-            total = records.count()
-            present = records.filter(present=True).count()
-            percent = round(present * 100 / total) if total else 0
-            rows.append({
-                'course': enrollment.course,
-                'total': total,
-                'present': present,
-                'absent': total - present,
-                'percent': percent,
-            })
+        enrollments = list(Enrollment.objects.filter(student=student, active=True).select_related('course'))
+        teachers = {}
+        for s in ClassSession.objects.filter(course_id__in=[e.course_id for e in enrollments]):
+            if s.teacher:
+                teachers.setdefault(s.course_id, s.teacher)
+            rows = []
+        for e in enrollments:
+            for comp, comp_label in Attendance.COMPONENT_CHOICES:
+                recs = Attendance.objects.filter(enrollment=e, component=comp)
+                total = recs.count()
+                if total == 0 and comp != 'lecture':
+                    continue
+                present = recs.filter(present=True).count()
+                rows.append({
+                    'course': e.course, 'component': comp_label,
+                    'teacher': teachers.get(e.course_id),
+                    'total': total, 'present': present, 'absent': total - present,
+                    'percent': round(present * 100 / total, 1) if total else None,
+                })
+        context['rows'] = rows
+        context['documents'] = LeaveDocument.objects.filter(student=student).order_by('-submitted_on')
+    return render(request, 'attendance.html', context)
 
-    return render(request, 'attendance.html', {'student': student, 'rows': rows})
-
-CREDIT_LIMIT = 18
 
 
 def _course_status(student):
@@ -441,29 +468,26 @@ def profile(request):
 @login_required
 def schedule(request):
     student = Student.objects.filter(user=request.user).first()
-    if not student:
-        return render(request, 'schedule.html', {'student': None})
+    tab = request.GET.get('tab', 'subject')
+    course_id = request.GET.get('course', '')
 
-    enrolled_ids = Enrollment.objects.filter(student=student).values_list('course_id', flat=True)
-    sessions = list(
-        ClassSession.objects.filter(course_id__in=enrolled_ids).select_related('course')
-    )
-    today_index = timezone.localdate().weekday()
-
-    days = []
-    for value, label in ClassSession.DAY_CHOICES:
-        days.append({
-            'label': label,
-            'is_today': value == today_index,
-            'sessions': [s for s in sessions if s.day == value],
-        })
+    sessions = ClassSession.objects.select_related('course').order_by('course__code', 'start_time')
+    if course_id.isdigit():
+        sessions = sessions.filter(course_id=course_id)
 
     context = {
-        'student': student,
-        'days': days,
-        'total_classes': len(sessions),
+        'student': student, 'tab': tab,
+        'courses': Course.objects.order_by('code'),
+        'sessions': sessions, 'selected': course_id,
     }
+    if student:
+        mine = list(Enrollment.objects.filter(student=student, active=True)
+                    .values_list('course_id', flat=True))
+        context['my_sessions'] = (ClassSession.objects.filter(course_id__in=mine)
+                                  .select_related('course').order_by('course__code', 'start_time'))
+        context['images'] = ScheduleImage.objects.all()
     return render(request, 'schedule.html', context)
+
 
 @login_required
 def announcements(request):

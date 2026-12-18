@@ -10,7 +10,7 @@ from .models import (
     CLO, CLOScore, Address, 
     EmailContact, PhoneContact, EmergencyContact,
     Refund, TeachingEvaluation, Survey, SurveyQuestion, 
-    SurveyResponse, SurveyAnswer, ScheduleImage
+    SurveyResponse, SurveyAnswer, ScheduleImage, LeaveDocument
 )
 
 admin.site.register(Student)
@@ -59,3 +59,4 @@ admin.site.register(TeachingEvaluation)
 admin.site.register(SurveyResponse)
 admin.site.register(SurveyAnswer)
 admin.site.register(ScheduleImage)
+admin.site.register(LeaveDocument)
