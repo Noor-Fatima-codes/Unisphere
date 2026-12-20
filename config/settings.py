@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
+import os
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -126,15 +127,17 @@ LOGOUT_REDIRECT_URL = 'login'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
+EXCHANGE_COORDINATOR_EMAIL = 'noorfatimanoor56789@gmail.com'  # later: Mam Ayesha's email
+DEFAULT_FROM_EMAIL = 'noorfatimanoor56789@gmail.com'
+
 MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+    "default": {
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {
+            "host": "smtp.gmail.com",
+            "use_tls": True,
+            "username": "noorfatimanoor56789@gmail.com",
+            "password": os.environ.get("EMAIL_APP_PASSWORD", ""),
+        },
     },
 }
-
-MEDIA_URL = 'media/'
-MEDIA_ROOT = BASE_DIR / 'media'
-
-
-# Demo only: shows the OTP on the screen. Set to False for real use.
-OTP_SHOW_ON_SCREEN = True

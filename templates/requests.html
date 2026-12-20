@@ -1,80 +1,143 @@
 {% extends 'base.html' %}
 
-{% block title %}Requests | UniSphere{% endblock %}
-{% block heading %}Requests{% endblock %}
+{% block title %}Student Requests | UniSphere{% endblock %}
+{% block heading %}Student Requests{% endblock %}
 
 {% block content %}
-
-{% if messages %}
-  {% for message in messages %}
-    <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
-      {{ message }}
-      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-  {% endfor %}
-{% endif %}
-
 {% if student %}
-<div class="row g-3">
-  <div class="col-lg-4">
-    <div class="card stat-card"><div class="card-body">
-      <h6 class="mb-3">New Request</h6>
-      <form method="post">
-        {% csrf_token %}
-        <div class="mb-3">
-          <label class="form-label">Request Type</label>
-          <select name="request_type" class="form-select" required>
-            <option value="" selected disabled>Select a type</option>
-            {% for value, label in types %}
-              <option value="{{ value }}">{{ label }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Reason (optional)</label>
-          <textarea name="reason" rows="3" class="form-control" placeholder="Why do you need this document?"></textarea>
-        </div>
-        <button type="submit" class="btn btn-primary w-100">Submit Request</button>
-      </form>
-    </div></div>
-  </div>
-
-  <div class="col-lg-8">
-    <div class="card stat-card"><div class="card-body">
-      <h6 class="mb-3">My Requests</h6>
-      {% if items %}
-      <div class="table-responsive">
-        <table class="table align-middle mb-0">
-          <thead>
-            <tr><th>Type</th><th>Requested On</th><th>Status</th><th>Remarks</th></tr>
-          </thead>
-          <tbody>
-            {% for r in items %}
-            <tr>
-              <td>
-                {{ r.get_request_type_display }}{% if r.reason %}<br><small class="text-muted">{{ r.reason }}</small>{% endif %}
-                
-              </td>
-              <td>{{ r.requested_on|date:"d M Y" }}</td>
-              <td>
-                <span class="badge {% if r.status == 'approved' %}bg-success{% elif r.status == 'rejected' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
-                  {{ r.get_status_display }}
-                </span>
-              </td>
-              <td>{{ r.remarks|default:"-" }}</td>
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      {% else %}
-        <p class="text-muted mb-0">You have not submitted any requests yet.</p>
-      {% endif %}
-    </div></div>
+<style>
+  .rq-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:1.25rem; }
+  @media (max-width: 992px) { .rq-grid { grid-template-columns:repeat(2,1fr); } }
+  .rq-tile { background:#fff; border:1px solid #cfcfcf; text-decoration:none; color:#212529; text-align:center; padding:1rem; min-height:190px; display:flex; flex-direction:column; align-items:center; justify-content:space-between; }
+  .rq-tile:hover { box-shadow:0 3px 10px rgba(0,0,0,.15); color:#212529; }
+  .rq-title { font-weight:700; font-size:.95rem; }
+  .rq-icon { font-size:3.5rem; margin-bottom:1.5rem; }
+  .pi-sub { color:#9a4f1c; font-weight:700; font-size:1.05rem; margin:1.25rem 0 .5rem; border-bottom:1px solid #ddd; padding-bottom:.25rem; }
+  .pi-table th { background:#f7f7f7; }
+  .rq-ro { background:#f5f5f5; }
+</style>
+{% if request.GET.sent %}
+<div id="sentPopup" style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.45);z-index:2000;display:flex;align-items:center;justify-content:center;">
+  <div style="background:#fff;border-radius:8px;padding:2rem;max-width:420px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.3);">
+    <i class="bi bi-check-circle-fill text-success" style="font-size:3.5rem;"></i>
+    <h5 class="fw-bold mt-3">Email sent successfully</h5>
+    <p class="text-muted">Your exchange program email has been sent to Mam Ayesha. She will reply to the email address you entered.</p>
+    <button type="button" class="btn btn-primary" onclick="document.getElementById('sentPopup').remove()">OK</button>
   </div>
 </div>
+{% endif %}
+{% if apply %}
+  <a href="./" class="btn btn-outline-secondary btn-sm mb-3"><i class="bi bi-arrow-left me-1"></i>Back to Student Requests</a>
+
+  {% if apply == 'exchange' %}
+    {% include 'exchange_form.html' %}
+  {% else %}
+  <div class="bg-white border p-4">
+    <h4 class="fw-bold mb-3">{{ apply_title }}</h4>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="request_type" value="{{ apply }}">
+
+      {% if apply == 'bonafide' %}
+        <div class="pi-sub">Your Details</div>
+        <div class="row g-3 mb-3">
+          <div class="col-md-6"><label class="form-label">Name</label>
+            <input class="form-control rq-ro" value="{{ student.user.get_full_name|default:student.user.username }}" readonly></div>
+          <div class="col-md-6"><label class="form-label">Registration No</label>
+            <input class="form-control rq-ro" value="{{ student.reg_no }}" readonly></div>
+          <div class="col-md-6"><label class="form-label">Father Name</label>
+            <input class="form-control rq-ro" value="{{ student.father_name }}" readonly></div>
+          <div class="col-md-6"><label class="form-label">Program</label>
+            <input class="form-control rq-ro" value="{{ student.program }}" readonly></div>
+          <div class="col-md-6"><label class="form-label">CGPA</label>
+            <input class="form-control rq-ro" value="{{ student.cgpa }}" readonly></div>
+          <div class="col-md-6"><label class="form-label">Current Semester</label>
+            <input type="number" min="1" max="12" name="current_semester" class="form-control" value="{{ student.semester }}"></div>
+          <div class="col-md-6"><label class="form-label">Phone Number</label>
+            <input type="text" name="phone" class="form-control" value="{{ default_phone }}"></div>
+          <div class="col-md-12"><label class="form-label">Current Address</label>
+            <textarea name="address" rows="2" class="form-control">{{ default_address }}</textarea></div>
+        </div>
+        <p class="small text-muted">You can correct your semester, phone number and address here. Other details come from your student record.</p>
+      {% endif %}
+
+      {% if apply == 'leave' %}
+        <div class="row g-3 mb-3">
+          <div class="col-md-6"><label class="form-label">From Date</label>
+            <input type="date" name="date_from" class="form-control" required></div>
+          <div class="col-md-6"><label class="form-label">To Date</label>
+            <input type="date" name="date_to" class="form-control" required></div>
+        </div>
+      {% endif %}
+
+      {% if apply == 'freeze' %}
+        <div class="row g-3 mb-3">
+          <div class="col-md-6"><label class="form-label">Number of Semesters to Freeze</label>
+            <input type="number" min="1" max="4" name="semesters" class="form-control" required></div>
+        </div>
+      {% endif %}
+
+      <div class="mb-3">
+        <label class="form-label">{% if apply == 'bonafide' %}Purpose{% else %}Reason{% endif %}</label>
+        <textarea name="reason" rows="3" class="form-control" required></textarea>
+      </div>
+
+      {% if apply == 'leave' or apply == 'freeze' %}
+        <div class="mb-3">
+          <label class="form-label">Supporting Document (optional)</label>
+          <input type="file" name="supporting_doc" class="form-control">
+        </div>
+      {% endif %}
+
+      <button type="submit" class="btn btn-primary">Submit Request</button>
+      <a href="./" class="btn btn-outline-secondary">Cancel</a>
+    </form>
+  </div>
+  {% endif %}
+
+{% else %}
+  <div class="rq-grid mb-4">
+    {% for key, title, icon, color in tiles %}
+      <a href="?apply={{ key }}" class="rq-tile">
+        <span class="rq-title">{{ title }}</span>
+        <i class="bi {{ icon }} rq-icon" style="color: {{ color }};"></i>
+      </a>
+    {% endfor %}
+  </div>
+
+  <div class="pi-sub">My Requests</div>
+  <div class="table-responsive">
+    <table class="table pi-table align-middle border bg-white">
+      <thead><tr><th>Type</th><th>Requested On</th><th>Status</th><th>Remarks</th><th></th></tr></thead>
+      <tbody>
+      {% for r in my_requests %}
+        <tr>
+          <td>
+            <strong>{{ r.get_request_type_display }}</strong>
+            {% if r.request_type == 'leave' and r.date_from %}<br><small class="text-muted">{{ r.date_from|date:"d M Y" }} to {{ r.date_to|date:"d M Y" }}</small>{% endif %}
+            {% if r.request_type == 'freeze' and r.semesters %}<br><small class="text-muted">{{ r.semesters }} semester{{ r.semesters|pluralize }}</small>{% endif %}
+            {% if r.reason %}<br><small class="text-muted">{{ r.reason|truncatechars:90 }}</small>{% endif %}
+          </td>
+          <td>{{ r.requested_on|date:"d M Y" }}</td>
+          <td>
+            <span class="badge {% if r.status == 'approved' %}bg-success{% elif r.status == 'rejected' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ r.get_status_display }}</span>
+          </td>
+          <td>{{ r.remarks|default:"-" }}</td>
+          <td>
+            {% if r.status == 'approved' and r.letter %}
+              <a href="{{ r.letter.url }}" class="btn btn-sm btn-outline-success" target="_blank"><i class="bi bi-download me-1"></i>Download Letter</a>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5" class="text-muted">You have not submitted any requests yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endif %}
+
 {% else %}
 <div class="alert alert-warning">No student profile is linked to this account.</div>
 {% endif %}
-
 {% endblock %}

@@ -1,0 +1,34 @@
+<div class="bg-white border p-4">
+  <h4 class="fw-bold mb-2">Apply for Exchange Program</h4>
+  <p class="text-muted">Exchange applications are handled by Mam Ayesha at the Islamabad campus. Check your details below, edit the message if you like, and press Send. She will reply to the email address you enter here.</p>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="request_type" value="exchange">
+    <div class="row g-3 mb-3">
+      <div class="col-12"><label class="form-label">To</label>
+        <input class="form-control rq-ro" value="Mam Ayesha ({{ coordinator_email }})" readonly></div>
+      <div class="col-md-6"><label class="form-label">Name</label>
+        <input type="text" name="name" class="form-control" value="{{ student.user.get_full_name|default:student.user.username }}" required></div>
+      <div class="col-md-6"><label class="form-label">Your Email</label>
+        <input type="email" name="email" class="form-control" value="{{ request.user.email }}" required></div>
+      <div class="col-md-6"><label class="form-label">Roll No</label>
+        <input type="text" name="roll_no" class="form-control" value="{{ student.reg_no }}"></div>
+      <div class="col-md-6"><label class="form-label">CMS No</label>
+        <input type="text" name="cms_no" class="form-control" required></div>
+      <div class="col-md-4"><label class="form-label">Semester</label>
+        <input type="text" name="semester" class="form-control" value="{{ student.semester }}"></div>
+      <div class="col-md-4"><label class="form-label">CGPA</label>
+        <input type="text" name="cgpa" class="form-control" value="{{ student.cgpa }}"></div>
+      <div class="col-md-4"><label class="form-label">Program</label>
+        <input type="text" name="program" class="form-control" value="{{ student.program }}"></div>
+      <div class="col-12"><label class="form-label">Department</label>
+        <input type="text" name="department" class="form-control" value="{{ student.department }}"></div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Message</label>
+      <textarea name="message" rows="5" class="form-control">I would like to apply for the Exchange Program. Kindly guide me about the application process and the required documents.</textarea>
+    </div>
+    <button type="submit" class="btn btn-primary"><i class="bi bi-send me-1"></i>Send Email</button>
+    <a href="./" class="btn btn-outline-secondary">Cancel</a>
+  </form>
+</div>

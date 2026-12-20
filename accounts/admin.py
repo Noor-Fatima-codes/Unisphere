@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.utils.html import format_html
 from .models import (
     Student, Course, Enrollment, Attendance, Fee, Result,
     Assignment, Submission, ClassSession, Announcement, Exam,
@@ -10,7 +11,8 @@ from .models import (
     CLO, CLOScore, Address, 
     EmailContact, PhoneContact, EmergencyContact,
     Refund, TeachingEvaluation, Survey, SurveyQuestion, 
-    SurveyResponse, SurveyAnswer, ScheduleImage, LeaveDocument
+    SurveyResponse, SurveyAnswer, ScheduleImage, LeaveDocument,
+    ExamTimetableImage, PLO
 )
 
 admin.site.register(Student)
@@ -26,7 +28,6 @@ admin.site.register(Announcement)
 admin.site.register(Exam)
 admin.site.register(Scholarship)
 admin.site.register(ScholarshipApplication)
-admin.site.register(ServiceRequest)
 admin.site.register(Internship)
 admin.site.register(InternshipApplication)
 admin.site.register(Society)
@@ -60,3 +61,29 @@ admin.site.register(SurveyResponse)
 admin.site.register(SurveyAnswer)
 admin.site.register(ScheduleImage)
 admin.site.register(LeaveDocument)
+admin.site.register(ExamTimetableImage)
+admin.site.register(PLO)
+
+class ServiceRequestAdmin(admin.ModelAdmin):
+    list_display = ('student', 'request_type', 'status', 'requested_on')
+    list_filter = ('request_type', 'status')
+    search_fields = ('student__reg_no', 'student__user__username')
+    readonly_fields = ('student_details',)
+    fields = ('student', 'student_details', 'request_type', 'reason',
+              'date_from', 'date_to', 'institution', 'country', 'semesters',
+              'current_semester', 'phone', 'address', 'supporting_doc',
+              'status', 'remarks', 'letter')
+
+    def student_details(self, obj):
+        if not obj.pk:
+            return '-'
+        s = obj.student
+        return format_html(
+            '<b>Name:</b> {}<br><b>Registration No:</b> {}<br><b>Father Name:</b> {}<br>'
+            '<b>Program:</b> {}<br><b>CGPA:</b> {}<br><b>Semester:</b> {}',
+            s.user.get_full_name() or s.user.username, s.reg_no,
+            s.father_name or '-', s.program, s.cgpa, s.semester)
+    student_details.short_description = 'Student details'
+
+
+admin.site.register(ServiceRequest, ServiceRequestAdmin)

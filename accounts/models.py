@@ -8,8 +8,32 @@ class Student(models.Model):
     program = models.CharField(max_length=100, default='BS Artificial Intelligence')
     semester = models.PositiveSmallIntegerField(default=1)
     cgpa = models.DecimalField(max_digits=3, decimal_places=2, default=0)
+    STATUS_CHOICES = [
+        ('active', 'Active Student'),
+        ('completed', 'Completed Program'),
+        ('suspended', 'Suspended'),
+    ]
+    status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='active')
+    admit_term = models.CharField(max_length=50, blank=True)
+    advisor_name = models.CharField(max_length=100, blank=True)
+    advisor_email = models.EmailField(blank=True)
+    RELATION_CHOICES = [('D/O', 'Daughter of'), ('S/O', 'Son of')]
+    father_name = models.CharField(max_length=100, blank=True)
+    relation = models.CharField(max_length=3, choices=RELATION_CHOICES, default='D/O')
+    department = models.CharField(max_length=150, default='Department of Computing & Innovation')
+    program_years = models.PositiveSmallIntegerField(default=4)
+    session = models.CharField(max_length=20, blank=True)
     nationality = models.CharField(max_length=60, blank=True)
     ethnicity = models.CharField(max_length=60, blank=True)
+
+    @property
+    def semester_ordinal(self):
+        n = self.semester
+        if 10 <= n % 100 <= 20:
+            suffix = 'th'
+        else:
+            suffix = {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')
+        return f"{n}{suffix}"
 
     def __str__(self):
         return f"{self.user.get_full_name() or self.user.username} ({self.reg_no})"
@@ -228,9 +252,11 @@ class ScholarshipApplication(models.Model):
     def __str__(self):
         return f"{self.student.reg_no} -> {self.scholarship.name} ({self.status})"
 
-
 class ServiceRequest(models.Model):
     TYPE_CHOICES = [
+        ('leave', 'Leave of Absence'),
+        ('exchange', 'Exchange Program'),
+        ('freeze', 'Degree Freeze'),
         ('noc', 'No Objection Certificate (NOC)'),
         ('transcript', 'Official Transcript'),
         ('bonafide', 'Bonafide Certificate'),
@@ -249,6 +275,17 @@ class ServiceRequest(models.Model):
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='pending')
     remarks = models.CharField(max_length=255, blank=True)
     requested_on = models.DateTimeField(auto_now_add=True)
+
+    date_from = models.DateField(null=True, blank=True)
+    date_to = models.DateField(null=True, blank=True)
+    institution = models.CharField(max_length=150, blank=True)
+    country = models.CharField(max_length=80, blank=True)
+    semesters = models.PositiveSmallIntegerField(null=True, blank=True)
+    current_semester = models.PositiveSmallIntegerField(null=True, blank=True)
+    phone = models.CharField(max_length=25, blank=True)
+    address = models.CharField(max_length=255, blank=True)
+    supporting_doc = models.FileField(upload_to='request_docs/', blank=True)
+    letter = models.FileField(upload_to='request_letters/', blank=True)
 
     class Meta:
         ordering = ['-requested_on']
@@ -587,3 +624,23 @@ class LeaveDocument(models.Model):
 
     def __str__(self):
         return f"{self.student.reg_no} | {self.date_from} to {self.date_to} | {self.status}"
+
+
+class ExamTimetableImage(models.Model):
+    title = models.CharField(max_length=150)
+    image = models.ImageField(upload_to='exam_timetables/')
+    uploaded_on = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-uploaded_on']
+
+    def __str__(self):
+        return self.title  
+
+
+class PLO(models.Model):
+    code = models.CharField(max_length=10, unique=True)
+    description = models.CharField(max_length=255)
+
+    def __str__(self):
+        return f"{self.code} - {self.description}"

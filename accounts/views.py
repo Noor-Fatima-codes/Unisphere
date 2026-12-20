@@ -1,11 +1,12 @@
 import uuid
 import secrets
 import time
+import re
 
 from django.conf import settings
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.models import User
-from django.core.mail import send_mail
+from django.core.mail import send_mail, EmailMessage
 from django.db.models import Q
 from django.utils.dateparse import parse_date
 from django.urls import reverse
@@ -19,11 +20,51 @@ from .models import (
     Student, Course, Enrollment, Attendance, Fee, Result,
     Assignment, Submission, ClassSession, Announcement, Exam,
     Scholarship, ScholarshipApplication, ServiceRequest, Internship, InternshipApplication, Society, SocietyMembership, CampusEvent, EventRegistration, Election,
-    Candidate, Vote, FYPProject, FYPMilestone, CLO, CLOScore, Refund,
+    Candidate, Vote, FYPProject, FYPMilestone, CLO, CLOScore, PLO, Refund,
     TeachingEvaluation, Survey, SurveyQuestion, SurveyResponse, SurveyAnswer,
-    ScheduleImage, LeaveDocument
+    ScheduleImage, LeaveDocument, ExamTimetableImage, Address, PhoneContact
 )
 
+
+def _send_exchange_email(request, student):
+    post = request.POST
+    name = post.get('name', '').strip()
+    email = post.get('email', '').strip()
+    cms_no = post.get('cms_no', '').strip()
+    if not (name and email and cms_no):
+        messages.error(request, 'Please fill in your name, email and CMS number.')
+        return redirect(f'{request.path}?apply=exchange')
+
+    roll_no = post.get('roll_no', '').strip()
+    details = [
+        ('Name', name), ('Roll No', roll_no), ('CMS No', cms_no),
+        ('Semester', post.get('semester', '').strip()),
+        ('CGPA', post.get('cgpa', '').strip()),
+        ('Department', post.get('department', '').strip()),
+        ('Program', post.get('program', '').strip()),
+        ('Email', email),
+    ]
+    message = post.get('message', '').strip()
+    body = (
+        "Dear Mam Ayesha,\n\n"
+        "I am a student of Riphah International University, Sahiwal, and I would like "
+        "to apply for the Exchange Program.\n\n"
+        + '\n'.join(f'{k}: {v}' for k, v in details)
+        + f"\n\n{message}\n\nRegards,\n{name}"
+    )
+    try:
+        EmailMessage(
+            f'Exchange Program Application - {name} ({roll_no})', body,
+            to=[settings.EXCHANGE_COORDINATOR_EMAIL], reply_to=[email],
+        ).send()
+    except Exception as exc:
+        messages.error(request, f'The email could not be sent ({exc}).')
+        return redirect(f'{request.path}?apply=exchange')
+
+    ServiceRequest.objects.create(
+        student=student, request_type='exchange',
+        reason=message or 'Exchange program email sent.')
+    return redirect(f'{request.path}?sent=1')
 
 @login_required
 def dashboard(request):
@@ -65,6 +106,7 @@ def dashboard(request):
     }
     return render(request, 'dashboard.html', context)
 
+    
 
 
 @login_required
@@ -280,34 +322,41 @@ def finance(request):
         })
     return render(request, 'finance.html', context)
 
-
 @login_required
 def results(request):
     student = Student.objects.filter(user=request.user).first()
-    if not student:
-        return render(request, 'results.html', {'student': None})
+    tab = request.GET.get('tab', 'status')
+    context = {'student': student, 'tab': tab, 'today': timezone.localdate()}
 
-    result_list = (
-        Result.objects.filter(enrollment__student=student)
-        .select_related('enrollment__course')
-        .order_by('enrollment__course__code')
-    )
+    if student:
+        all_results = list(Result.objects.filter(enrollment__student=student)
+                           .select_related('enrollment__course').order_by('enrollment__id'))
+        latest = {}
+        for r in all_results:
+            latest[r.enrollment.course_id] = r.id
+        semesters = {}
+        for r in all_results:
+            r.counted = latest[r.enrollment.course_id] == r.id
+            semesters.setdefault(r.enrollment.semester, []).append(r)
 
-    total_credits = 0
-    quality_points = 0
-    for r in result_list:
-        credits = r.enrollment.course.credit_hours
-        total_credits += credits
-        quality_points += r.grade_points * credits
+        def summarize(items):
+            counted = [r for r in items if r.counted]
+            credits = sum(r.enrollment.course.credit_hours for r in counted)
+            points = sum(r.grade_points * r.enrollment.course.credit_hours for r in counted)
+            return credits, (round(points / credits, 2) if credits else None)
 
-    gpa = round(quality_points / total_credits, 2) if total_credits else 0
+        blocks = []
+        for sem in sorted(semesters):
+            credits, gpa = summarize(semesters[sem])
+            blocks.append({'semester': sem, 'results': semesters[sem], 'credits': credits, 'gpa': gpa})
+        total_credits, cgpa = summarize(all_results)
+        earned = sum(r.enrollment.course.credit_hours for r in all_results
+                     if r.counted and r.grade != 'F')
 
-    context = {
-        'student': student,
-        'results': result_list,
-        'total_credits': total_credits,
-        'gpa': gpa,
-    }
+        context.update({
+            'blocks': blocks, 'cgpa': cgpa,
+            'total_credits': total_credits, 'earned': earned,
+        })
     return render(request, 'results.html', context)
 
 
@@ -498,13 +547,30 @@ def announcements(request):
 @login_required
 def exams(request):
     student = Student.objects.filter(user=request.user).first()
-    rows = []
+    tab = request.GET.get('tab', 'timetable')
+    today = timezone.localdate()
+    context = {
+        'student': student, 'tab': tab, 'today': today,
+        'images': ExamTimetableImage.objects.all(),
+    }
     if student:
-        course_ids = Enrollment.objects.filter(student=student).values_list('course_id', flat=True)
-        today = timezone.localdate()
-        for e in Exam.objects.filter(course_id__in=course_ids).select_related('course'):
-            rows.append({'exam': e, 'days_left': (e.date - today).days})
-    return render(request, 'exams.html', {'student': student, 'rows': rows})
+        course_ids = list(Enrollment.objects.filter(student=student, active=True)
+                          .values_list('course_id', flat=True))
+        exam_list = (Exam.objects.filter(course_id__in=course_ids)
+                     .select_related('course').order_by('date', 'start_time'))
+        results = list(Result.objects.filter(enrollment__student=student)
+                       .select_related('enrollment__course')
+                       .order_by('enrollment__semester', 'enrollment__course__code'))
+        credits = sum(r.enrollment.course.credit_hours for r in results)
+        points = sum(r.grade_points * r.enrollment.course.credit_hours for r in results)
+        context.update({
+            'rows': [{'exam': x, 'days_left': (x.date - today).days} for x in exam_list],
+            'results': results,
+            'credits': credits,
+            'gpa': round(points / credits, 2) if credits else None,
+        })
+    return render(request, 'exams.html', context) 
+
 
 @login_required
 def scholarships(request):
@@ -544,6 +610,31 @@ def scholarships(request):
 
     return render(request, 'scholarships.html', {'student': student, 'rows': rows})
 
+REQUEST_TILES = [
+    ('leave', 'Apply for Leave of Absence', 'bi-calendar-x', '#2f6fb0'),
+    ('exchange', 'Apply for Exchange Program', 'bi-globe-americas', '#2e8b57'),
+    ('freeze', 'Apply for Degree Freeze', 'bi-snow', '#3a8fb7'),
+    ('noc', 'No Objection Certificate (NOC)', 'bi-file-earmark-check', '#8e6b3a'),
+    ('transcript', 'Official Transcript', 'bi-file-earmark-text', '#d98c1f'),
+    ('bonafide', 'Bonafide Certificate', 'bi-mortarboard', '#7b4bb0'),
+    ('character', 'Character Certificate', 'bi-person-badge', '#c0392b'),
+    ('other', 'Other', 'bi-pencil-square', '#555555'),
+]
+
+
+def _to_date(value):
+    try:
+        return parse_date(value or '')
+    except ValueError:
+        return None
+
+
+def _to_int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
 
 @login_required
 def requests(request):
@@ -551,25 +642,75 @@ def requests(request):
     if not student:
         return render(request, 'requests.html', {'student': None})
 
+    titles = {k: t for k, t, _, _ in REQUEST_TILES}
+
     if request.method == 'POST':
-        request_type = request.POST.get('request_type')
-        reason = request.POST.get('reason', '').strip()
+        post = request.POST
+        rtype = post.get('request_type')
+        if rtype not in titles:
+            messages.error(request, 'Invalid request type.')
+            return redirect(request.path)
+        if rtype == 'exchange':
+            return _send_exchange_email(request, student)
 
-        if request_type not in dict(ServiceRequest.TYPE_CHOICES):
-            messages.error(request, "Please select a valid request type.")
-        else:
-            ServiceRequest.objects.create(
-                student=student, request_type=request_type, reason=reason
-            )
-            messages.success(request, "Your request has been submitted.")
-        return redirect('requests')
+        data = {
+            'reason': post.get('reason', '').strip(),
+            'phone': post.get('phone', '').strip(),
+            'address': post.get('address', '').strip(),
+            'institution': post.get('institution', '').strip(),
+            'country': post.get('country', '').strip(),
+            'date_from': _to_date(post.get('date_from')),
+            'date_to': _to_date(post.get('date_to')),
+            'semesters': _to_int(post.get('semesters')),
+            'current_semester': _to_int(post.get('current_semester')),
+        }
 
-    context = {
+        error = None
+        if not data['reason']:
+            error = 'Please enter the reason / purpose.'
+        elif rtype == 'leave' and (not data['date_from'] or not data['date_to']):
+            error = 'Please select both dates.'
+        elif rtype == 'leave' and data['date_to'] < data['date_from']:
+            error = 'The end date cannot be before the start date.'
+        elif rtype == 'exchange' and not (data['institution'] and data['country'] and data['semesters']):
+            error = 'Please fill in the university, country and number of semesters.'
+        elif rtype == 'freeze' and not data['semesters']:
+            error = 'Please enter the number of semesters.'
+        elif ServiceRequest.objects.filter(student=student, request_type=rtype,
+                                           status='pending').exists():
+            error = 'You already have a pending request of this type.'
+
+        if error:
+            messages.error(request, error)
+            return redirect(f'{request.path}?apply={rtype}')
+
+        obj = ServiceRequest(student=student, request_type=rtype, **data)
+        if request.FILES.get('supporting_doc'):
+            obj.supporting_doc = request.FILES['supporting_doc']
+        obj.save()
+        messages.success(request, 'Your request has been submitted.')
+        return redirect(request.path)
+
+    apply = request.GET.get('apply')
+    if apply not in titles:
+        apply = None
+
+    phone = PhoneContact.objects.filter(student=student).order_by('-preferred', 'id').first()
+    addr = Address.objects.filter(student=student, current=True).order_by('address_type', 'id').first()
+    address_text = ''
+    if addr:
+        address_text = ', '.join(p for p in [addr.line1, addr.line2, addr.city, addr.state, addr.postal_code] if p)
+
+    return render(request, 'requests.html', {
         'student': student,
-        'items': ServiceRequest.objects.filter(student=student),
-        'types': ServiceRequest.TYPE_CHOICES,
-    }
-    return render(request, 'requests.html', context)
+        'tiles': REQUEST_TILES,
+        'apply': apply,
+        'apply_title': titles.get(apply),
+        'my_requests': ServiceRequest.objects.filter(student=student),
+        'default_phone': phone.number if phone else '',
+        'default_address': address_text,
+        'coordinator_email': getattr(settings, 'EXCHANGE_COORDINATOR_EMAIL', ''),
+    })
 
 @login_required
 def internships(request):
@@ -785,64 +926,78 @@ def fyp(request):
         'today': timezone.localdate(),
     })
 
+def _plo_key(code):
+    m = re.search(r'\d+', code or '')
+    return (int(m.group()) if m else 999, code or '')
+
+
+def _band(percent):
+    if percent is None:
+        return '-'
+    if percent >= 75:
+        return 'High'
+    if percent >= 50:
+        return 'Medium'
+    return 'Low'
+
+
 @login_required
 def obe(request):
     student = Student.objects.filter(user=request.user).first()
-    if not student:
-        return render(request, 'obe.html', {'student': None})
+    tab = request.GET.get('tab', 'clo')
+    context = {'student': student, 'tab': tab}
 
-    enrollments = Enrollment.objects.filter(student=student).select_related('course')
-    scores = {
-        s.clo_id: s
-        for s in CLOScore.objects.filter(enrollment__in=enrollments)
-    }
+    if student:
+        enrollments = list(Enrollment.objects.filter(student=student, active=True)
+                           .select_related('course'))
+        score_map = {(s.enrollment_id, s.clo_id): s
+                     for s in CLOScore.objects.filter(enrollment__in=enrollments)}
 
-    threshold = 50
-    courses = []
-    plo_totals = {}
-    achieved_count = 0
-    clo_count = 0
+        course_data = []
+        plo_totals = {}
+        achieved = total = 0
+        for e in enrollments:
+            clo_rows = []
+            plo_pcts = {}
+            for clo in CLO.objects.filter(course=e.course).order_by('code'):
+                s = score_map.get((e.id, clo.id))
+                pct = None
+                if s and s.total_marks:
+                    pct = round(float(s.marks_obtained) * 100 / float(s.total_marks), 1)
+                clo_rows.append({'clo': clo, 'percent': pct,
+                                 'achieved': None if pct is None else pct >= 50})
+                if pct is not None:
+                    total += 1
+                    achieved += 1 if pct >= 50 else 0
+                    if clo.plo:
+                        plo_pcts.setdefault(clo.plo, []).append(pct)
+                        plo_totals.setdefault(clo.plo, []).append(pct)
+            course_data.append({
+                'course': e.course, 'clos': clo_rows,
+                'plo_avg': {p: round(sum(v) / len(v), 1) for p, v in plo_pcts.items()},
+            })
 
-    for e in enrollments:
-        clo_rows = []
-        for clo in CLO.objects.filter(course=e.course):
-            s = scores.get(clo.id)
-            percent = None
-            achieved = None
-            if s and s.total_marks:
-                obtained = float(s.marks_obtained)
-                total = float(s.total_marks)
-                percent = round(obtained * 100 / total)
-                achieved = percent >= threshold
-                totals = plo_totals.setdefault(clo.plo, [0.0, 0.0])
-                totals[0] += obtained
-                totals[1] += total
-                clo_count += 1
-                if achieved:
-                    achieved_count += 1
-            clo_rows.append({'clo': clo, 'score': s, 'percent': percent, 'achieved': achieved})
-        if clo_rows:
-            courses.append({'course': e.course, 'rows': clo_rows})
+        descriptions = {p.code: p.description for p in PLO.objects.all()}
+        codes = sorted(set(descriptions) | set(plo_totals), key=_plo_key)
 
-    plo_rows = [
-        {'plo': plo, 'percent': round(t[0] * 100 / t[1]), 'achieved': (t[0] * 100 / t[1]) >= threshold}
-        for plo, t in sorted(plo_totals.items())
-        if t[1]
-    ]
+        for c in course_data:
+            c['cells'] = []
+            for code in codes:
+                v = c['plo_avg'].get(code)
+                c['cells'].append({'percent': v, 'band': _band(v)})
 
-    return render(request, 'obe.html', {
-        'student': student,
-        'courses': courses,
-        'plo_rows': plo_rows,
-        'achieved_count': achieved_count,
-        'clo_count': clo_count,
-        'threshold': threshold,
-    })
+        summary = []
+        for code in codes:
+            v = plo_totals.get(code)
+            avg = round(sum(v) / len(v), 1) if v else None
+            summary.append({'code': code, 'description': descriptions.get(code, ''),
+                            'percent': avg, 'band': _band(avg)})
 
-OTP_VALID_SECONDS = 300
-OTP_MAX_ATTEMPTS = 5
-OTP_SESSION_KEYS = ('otp_user_id', 'otp_code', 'otp_expires', 'otp_attempts')
-
+        context.update({
+            'courses': course_data, 'codes': codes, 'summary': summary,
+            'clo_achieved': achieved, 'clo_total': total,
+        })
+    return render(request, 'obe.html', context)
 
 def clear_otp_session(request):
     for key in OTP_SESSION_KEYS:
