@@ -20,6 +20,8 @@ urlpatterns = [
     path('fyp/', views.fyp, name='fyp'),
     path('obe/', views.obe, name='obe'),
     path('survey/', views.survey, name='survey'),
+    path('contact/', views.contact, name='contact'),
+    path('campus-map/', views.campus_map, name='campus_map'),
     path('profile/', views.profile, name='profile'),
     path(
         'password/',

@@ -644,3 +644,28 @@ class PLO(models.Model):
 
     def __str__(self):
         return f"{self.code} - {self.description}"
+
+class FacultyMember(models.Model):
+    name = models.CharField(max_length=120)
+    designation = models.CharField(max_length=100)
+    department = models.CharField(max_length=100, blank=True)
+    email = models.EmailField()
+    office = models.CharField(max_length=100, blank=True)
+    office_hours = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+class CampusMapImage(models.Model):
+    title = models.CharField(max_length=100)          # e.g. Ground Floor, Block A
+    image = models.ImageField(upload_to='campus_maps/')
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['order', 'title']
+
+    def __str__(self):
+        return self.title

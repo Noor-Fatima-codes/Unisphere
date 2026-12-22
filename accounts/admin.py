@@ -12,7 +12,7 @@ from .models import (
     EmailContact, PhoneContact, EmergencyContact,
     Refund, TeachingEvaluation, Survey, SurveyQuestion, 
     SurveyResponse, SurveyAnswer, ScheduleImage, LeaveDocument,
-    ExamTimetableImage, PLO
+    ExamTimetableImage, PLO, FacultyMember, CampusMapImage
 )
 
 admin.site.register(Student)
@@ -87,3 +87,12 @@ class ServiceRequestAdmin(admin.ModelAdmin):
 
 
 admin.site.register(ServiceRequest, ServiceRequestAdmin)
+
+@admin.register(FacultyMember)
+class FacultyMemberAdmin(admin.ModelAdmin):
+    list_display = ('name', 'designation', 'department', 'email')
+    search_fields = ('name', 'email', 'department')
+
+@admin.register(CampusMapImage)
+class CampusMapImageAdmin(admin.ModelAdmin):
+    list_display = ('title', 'order')

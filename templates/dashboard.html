@@ -49,15 +49,6 @@
       {% endfor %}
       <div class="text-center mb-3"><a href="{% url 'announcements' %}" class="small">View all announcements</a></div>
 
-      <h6 class="mb-2 mt-3">Upcoming Deadlines</h6>
-      {% for d in deadlines %}
-        <div class="mb-2 small">
-          <strong>{{ d.course.code }}</strong> - {{ d.title }}<br>
-          <span class="text-muted">Due {{ d.due_date|date:"d M Y" }}</span>
-        </div>
-      {% empty %}
-        <p class="text-muted small mb-0">No upcoming deadlines.</p>
-      {% endfor %}
     </div>
   </div>
 
@@ -67,7 +58,6 @@
       <a class="tile" href="{% url 'enrollment' %}"><span class="tile-title">Enrollment</span><i class="bi bi-journal-plus tile-icon ic-teal"></i></a>
       <a class="tile" href="{% url 'schedule' %}"><span class="tile-title">Class Schedule</span><i class="bi bi-calendar-week tile-icon ic-red"></i></a>
       <a class="tile" href="{% url 'attendance' %}"><span class="tile-title">Attendance</span><i class="bi bi-check2-square tile-icon ic-gold"></i></a>
-      <a class="tile" href="{% url 'assignments' %}"><span class="tile-title">Assignments</span><i class="bi bi-file-earmark-text tile-icon ic-blue"></i></a>
       <a class="tile" href="{% url 'exams' %}"><span class="tile-title">Examinations</span><i class="bi bi-pencil-square tile-icon ic-purple"></i></a>
       <a class="tile" href="{% url 'results' %}"><span class="tile-title">Results</span><i class="bi bi-bar-chart-line tile-icon ic-green"></i></a>
       <a class="tile" href="{% url 'obe' %}"><span class="tile-title">OBE Achievement</span><i class="bi bi-bullseye tile-icon ic-red"></i></a>
@@ -79,6 +69,8 @@
       <a class="tile" href="{% url 'campus_life' %}"><span class="tile-title">Campus Life</span><i class="bi bi-people tile-icon ic-green"></i></a>
       <a class="tile" href="{% url 'evoting' %}"><span class="tile-title">E-Voting</span><i class="bi bi-check2-all tile-icon ic-gold"></i></a>
       <a class="tile" href="{% url 'survey' %}"><span class="tile-title">Survey</span><i class="bi bi-clipboard-check tile-icon ic-purple"></i></a>
+      <a class="tile" href="{% url 'contact' %}"><span class="tile-title">Faculty Contacts</span><i class="bi bi-envelope-at tile-icon ic-blue"></i></a>
+      <a class="tile" href="{% url 'campus_map' %}"><span class="tile-title">Campus Map</span><i class="bi bi-geo-alt tile-icon ic-red"></i></a>
       <a class="tile" href="{% url 'announcements' %}"><span class="tile-title">Announcements</span><i class="bi bi-megaphone tile-icon ic-blue"></i></a>
     </div>
   </div>

@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}Campus Map | UniSphere{% endblock %}
+{% block heading %}Campus Map{% endblock %}
+
+{% block content %}
+<h5 class="mb-3"><i class="bi bi-geo-alt-fill text-danger"></i> Campus Location</h5>
+<div class="card shadow-sm mb-4">
+  <iframe width="100%" height="380" style="border:0" loading="lazy"
+    src="https://www.google.com/maps?q=Riphah+International+University+Sahiwal+Campus&output=embed"></iframe>
+  <div class="card-body small text-muted">
+    Riphah International University, Sahiwal Campus, Bypass Road, Sahiwal.
+  </div>
+</div>
+
+<h5 class="mb-3"><i class="bi bi-building"></i> Inside the Campus</h5>
+{% for p in plans %}
+  <div class="card shadow-sm mb-3">
+    <div class="card-header fw-bold">{{ p.title }}</div>
+    <div class="card-body text-center">
+      <img src="{{ p.image.url }}" alt="{{ p.title }}" class="img-fluid">
+    </div>
+  </div>
+{% empty %}
+  <div class="alert alert-info">Campus plan will be added soon.</div>
+{% endfor %}
+{% endblock %}

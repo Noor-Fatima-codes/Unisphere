@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+
+{% block title %}Faculty Contacts | UniSphere{% endblock %}
+{% block heading %}Faculty Contacts{% endblock %}
+
+{% block content %}
+<div class="container my-4">
+  <h5 class="mb-3"><i class="bi bi-envelope-fill text-primary"></i> Faculty Contacts</h5>
+
+  <form method="get" class="mb-3">
+    <div class="input-group">
+      <input type="text" name="q" value="{{ q }}" class="form-control"
+             placeholder="Search by name, designation or department">
+      <button class="btn btn-primary">Search</button>
+    </div>
+  </form>
+
+  {% if faculty %}
+  <div class="table-responsive">
+    <table class="table table-bordered align-middle">
+      <thead class="table-light">
+        <tr><th>Name</th><th>Designation</th><th>Department</th>
+            <th>Office / Hours</th><th>Email</th></tr>
+      </thead>
+      <tbody>
+      {% for f in faculty %}
+        <tr>
+          <td><b>{{ f.name }}</b></td>
+          <td>{{ f.designation }}</td>
+          <td>{{ f.department }}</td>
+          <td>{{ f.office }}{% if f.office_hours %}<br><small>{{ f.office_hours }}</small>{% endif %}</td>
+          <td><a href="mailto:{{ f.email }}"><i class="bi bi-envelope"></i> {{ f.email }}</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="alert alert-info">No faculty members found.</div>
+  {% endif %}
+</div>
+{% endblock %}

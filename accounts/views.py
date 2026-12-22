@@ -22,8 +22,19 @@ from .models import (
     Scholarship, ScholarshipApplication, ServiceRequest, Internship, InternshipApplication, Society, SocietyMembership, CampusEvent, EventRegistration, Election,
     Candidate, Vote, FYPProject, FYPMilestone, CLO, CLOScore, PLO, Refund,
     TeachingEvaluation, Survey, SurveyQuestion, SurveyResponse, SurveyAnswer,
-    ScheduleImage, LeaveDocument, ExamTimetableImage, Address, PhoneContact
+    ScheduleImage, LeaveDocument, ExamTimetableImage, Address, PhoneContact,
+    FacultyMember, CampusMapImage
 )
+
+@login_required
+def contact(request):
+    q = request.GET.get('q', '').strip()
+    faculty = FacultyMember.objects.all()
+    if q:
+        faculty = faculty.filter(Q(name__icontains=q) |
+                                 Q(designation__icontains=q) |
+                                 Q(department__icontains=q))
+    return render(request, 'contact.html', {'faculty': faculty, 'q': q})
 
 
 def _send_exchange_email(request, student):
@@ -1151,3 +1162,8 @@ def survey(request):
              'questions': list(s.questions.all())}
             for s in Survey.objects.filter(active=True)]
     return render(request, 'survey.html', context)
+
+@login_required
+def campus_map(request):
+    return render(request, 'campus_map.html',
+                  {'plans': CampusMapImage.objects.all()})
